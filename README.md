@@ -1,90 +1,37 @@
-![Tailstore Template](https://spacema-dev.com/tailstore/fullimage.png)
+# HailaFlo Storefront
 
-# Tailstore v4 – Free Tailwind CSS 4 eCommerce Template
-Tailstore v4 is a modern, responsive eCommerce template built with Tailwind CSS v4 — a major upgrade from the popular v3 version. Tailstore helps developers and small businesses launch elegant online stores faster than ever. This is one of the first free templates publicly available using Tailwind CSS v4, ideal for anyone looking to build with the latest tools and utility classes.
+HailaFlo’s storefront for reusable period underwear, overnight boxer shorts, bundles, and the First-Period Teen Starter Kit. Customers can browse the range, compare sizes and fabrics, and follow marketplace links to buy. The site also includes a care guide, FAQs, and a contact form.
 
-🔗 Check out the demo of Tailstore template [here](https://spacema-dev.com/tailstore/).
+## Run locally
 
-# Key Features (v4)
-## Main Page
-Swiper Slider: Feature trending products or promos with a smooth, mobile-friendly slider.
+You’ll need Node.js with npm and Python 3. From the repository root, install the locked dependencies, build the Tailwind stylesheet, and start a local HTTP server.
 
-Brand Carousel: Display trusted brand logos to build customer trust.
-
-Latest & Popular Products: Engage visitors with updated product lists.
-
-Blog Section: Boost SEO and engagement with a clean, integrated blog.
-
-Email Subscription Form: Grow your list with a responsive, styled form.
-
-## Shop Pages
-Product Filters: Let users filter by category, price, and more.
-
-Clean Product Listings: Optimized for readability and conversions.
-
-Detailed Product Page:
-
-High-quality product images
-
-Tabbed product information
-
-Customer reviews
-
-Social sharing buttons
-
-## Additional Pages
-Shopping Cart: With coupon code support and quantity adjustment.
-
-Checkout Page: Clean layout to reduce friction during payment.
-
-Login / Register Pages: Basic user auth interface included.
-
-404 Page: Custom error page for better UX.
-
-Sticky Header with Cart Module: Persistent cart access for better usability.
-
-#  What's New in Tailstore v4
-Rebuilt from the ground up using Tailwind CSS v4
-
-Clean, optimized CSS output using the latest CLI tools
-
-Responsive design powered by new utility-first classes
-
-No config file required for basic use – minimal setup!
-
-# Installation
-## 1. Clone the repository
-```
-git clone https://github.com/spacemadev/tailstore4.git
-cd tailstore4
-```
-
-## 2. Install dependencies
-```
-npm install
-```
-
-## 3. Start the development server
-```
-npm run dev
-```
-
-## 4. Build for production
-```
+```sh
+npm ci
 npm run build
+python3 -m http.server 8000
 ```
 
+Open [the local storefront](http://localhost:8000/). Run `npm run dev` in a second terminal to rebuild the stylesheet as you edit. Keep the HTTP server running to preview the changes.
 
-# License
-This template is released under the MIT License – free to use, modify, and distribute.
+## Project files
 
-# Support & Contribution
-If you like this project, please ⭐ it and share with others!
-Feel free to fork or contribute via pull requests.
+| File | What it does |
+| --- | --- |
+| [index.html](index.html) | Homepage and marketplace links |
+| [shop.html](shop.html) | Product grid, search, and sorting |
+| [single-product-page.html](single-product-page.html) | Shared product page for galleries, variations, and care information |
+| [assets/js/script.js](assets/js/script.js) | Product catalog, pricing, and storefront interactions |
+| [assets/css/tailwind.css](assets/css/tailwind.css) | Tailwind entry point and theme tokens |
+| [assets/css/custom.css](assets/css/custom.css) | Shared component styles and responsive rules |
+| [netlify.toml](netlify.toml) | Netlify build settings and redirects |
 
-### Images:
+Product pages use a catalog slug, such as `single-product-page.html?product=full-cycle-system`. Edit the catalog in `assets/js/script.js` to update product copy, pricing, and gallery images.
 
-Some images used in this template are designed by Freepik. You can find more of their work at [Freepik](https://www.freepik.com/).
+## Deployment
 
+Netlify runs `npm run build` and publishes the repository root. It redirects the legacy cart, checkout, and registration URLs to the shop and handles submissions from the contact form. Use a Netlify deploy preview to test form submissions.
 
+## Credits
 
+The storefront was adapted from the [Tailstore v4 template](https://github.com/spacemadev/tailstore4). The upstream template credits [Freepik](https://www.freepik.com/) for some original template imagery.
