@@ -59,6 +59,7 @@ document.addEventListener('DOMContentLoaded', function () {
       swatch.addEventListener('click', function () {
         const colour = swatch.dataset.colour;
         image.src = swatch.dataset.photo;
+        delete image.__orig_alt;
         image.alt = product.imageAlt + ' in ' + colour.toLowerCase();
         links.forEach(link => { link.href = productUrl(product) + '&color=' + colour; });
         swatches.forEach(function (option) {
@@ -66,6 +67,7 @@ document.addEventListener('DOMContentLoaded', function () {
           option.setAttribute('aria-pressed', String(selected));
           option.classList.toggle('is-active', selected);
         });
+        document.dispatchEvent(new Event('haila:rerender'));
       });
     });
   });
@@ -99,7 +101,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function applySearch() {
     productCards.forEach(function (card) {
       const product = PRODUCT_CATALOG[featuredOrder.get(card)];
-      const searchableText = ['Period Underwear', card.textContent, product.description].join(' ').toLowerCase();
+      const searchableText = ['Period Underwear', card.textContent, product.name, product.summary, product.description].join(' ').toLowerCase();
       const matchesSearch = searchQuery === '' || searchableText.includes(searchQuery);
       card.classList.toggle('hidden', !matchesSearch);
     });
@@ -606,7 +608,7 @@ document.addEventListener('DOMContentLoaded', function () {
   get('sp-topper').hidden = !product.topper;
   if (product.topper) {
     get('sp-topper-title').textContent = product.topperName || 'QuickSwap Topper';
-    get('sp-topper-description').textContent = product.topper + ' ' + TOPPER_FIT;
+    get('sp-topper-description').append(product.topper, ' ', TOPPER_FIT);
   }
 
   get('sp-category').hidden = !product.categoryPath;
@@ -623,6 +625,7 @@ document.addEventListener('DOMContentLoaded', function () {
   fabricSelect.addEventListener('change', function () {
     const index = FABRIC_OPTIONS.findIndex(fabric => fabric.name === fabricSelect.value);
     get('sp-fabric-description').textContent = fabricDescriptions[index] || '';
+    document.dispatchEvent(new Event('haila:rerender'));
   });
 
   if (product.sizeNote) get('sp-size-note').textContent = product.sizeNote;
@@ -654,10 +657,12 @@ document.addEventListener('DOMContentLoaded', function () {
       const alt = photo === product.gallery[0]
         ? product.imageAlt
         : photo.includes('Boxer%20Shorts') ? 'HailaFlo period boxer shorts' : 'HailaFlo period briefs';
+      delete mainImage.__orig_alt;
       mainImage.alt = colour ? alt + ' in ' + colour.toLowerCase() : alt;
       photoButtons.forEach((button, position) => {
         button.setAttribute('aria-pressed', String(position === index));
       });
+      document.dispatchEvent(new Event('haila:rerender'));
     }
 
     thumbnails.innerHTML = photos.map((photo, index) => `
@@ -741,7 +746,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 
-/* ------- Language switch (English / German) ------- */
+/* ------- Language switch (English / German / French) ------- */
 document.addEventListener('DOMContentLoaded', function () {
   const LANG_KEY = 'haila_lang';
   const LANGUAGE_PREFERENCE_KEY = 'haila_lang_preference';
@@ -2131,6 +2136,145 @@ document.addEventListener('DOMContentLoaded', function () {
     de: { ...de, ...additionalTranslations.de },
     fr: { ...fr, ...additionalTranslations.fr },
   };
+  // Storefront copy uses the same English source keys as the page translations.
+  const storefrontTranslations = [
+    ["Adaptive All-in-One Period Briefs", "Adaptive All-in-One Periodenslips", "Culottes menstruelles adaptatives tout-en-un"],
+    ["First-Period Teen Starter Kit", "Starterset für die erste Periode", "Kit premières règles pour ados"],
+    ["Follow HailaFlo on X", "HailaFlo auf X folgen", "Suivre HailaFlo sur X"],
+    ["HailaFlo starter kit packaging", "Verpackung des HailaFlo-Startersets", "Emballage du kit premières règles HailaFlo"],
+    ["Leak-Proof Period Boxer Shorts", "Auslaufsichere Periodenboxershorts", "Boxers menstruels anti-fuites"],
+    ["Multi-layer absorbent core keeps you dry and confident, day or night.", "Der mehrlagige Saugkern sorgt tagsüber und nachts für ein trockenes Tragegefühl.", "Le noyau absorbant multicouche aide à rester au sec, de jour comme de nuit."],
+    ["Wicking layers stay fresh so you feel clean all cycle.", "Feuchtigkeitsableitende Schichten sorgen während der Periode für ein frisches Tragegefühl.", "Les couches qui évacuent l’humidité procurent une sensation de fraîcheur pendant les règles."],
+    ["Enable JavaScript to browse the product catalog.", "Aktivieren Sie JavaScript, um den Produktkatalog zu durchsuchen.", "Activez JavaScript pour parcourir le catalogue."],
+    ["Care instructions", "Pflegehinweise", "Conseils d’entretien"],
+    ["Check fabric, size, stock, and delivery on the marketplace.", "Prüfen Sie Material, Größe, Verfügbarkeit und Lieferung auf dem Marktplatz.", "Vérifiez la matière, la taille, le stock et la livraison sur la plateforme de vente."],
+    ["Choose a fabric", "Material auswählen", "Choisir une matière"],
+    ["Choose a size", "Größe auswählen", "Choisir une taille"],
+    ["Choose your usual UK dress size for a snug fit.", "Wählen Sie für einen sicheren Sitz Ihre übliche UK-Konfektionsgröße.", "Choisissez votre taille de vêtements UK habituelle pour un ajustement près du corps."],
+    ["Colour", "Farbe", "Couleur"],
+    ["Fabric", "Material", "Matière"],
+    ["Fabric & care", "Material & Pflege", "Matière et entretien"],
+    ["Fabric options", "Materialauswahl", "Choix des matières"],
+    ["HailaFlo Period Underwear", "HailaFlo Periodenunterwäsche", "Sous-vêtements menstruels HailaFlo"],
+    ["HailaFlo Reusable Period Underwear", "Wiederverwendbare Periodenunterwäsche von HailaFlo", "Sous-vêtements menstruels réutilisables HailaFlo"],
+    ["HailaFlo on TikTok", "HailaFlo auf TikTok", "HailaFlo sur TikTok"],
+    ["HailaFlo period briefs", "HailaFlo Periodenslips", "Culottes menstruelles HailaFlo"],
+    ["HailaFlo period boxer shorts", "HailaFlo Periodenboxershorts", "Boxers menstruels HailaFlo"],
+    ["Hang to air dry. Avoid tumble drying and ironing.", "Zum Lufttrocknen aufhängen. Nicht im Trockner trocknen oder bügeln.", "Suspendre pour sécher à l’air libre. Éviter le sèche-linge et le repassage."],
+    ["Machine wash on a delicate cycle at 30°C or below. Skip fabric softener and bleach.", "Bei höchstens 30 °C im Schonwaschgang waschen. Keinen Weichspüler und keine Bleichmittel verwenden.", "Laver en machine à 30 °C maximum, en cycle délicat. Éviter l’assouplissant et l’eau de Javel."],
+    ["Marketplace", "Marktplatz", "Plateforme de vente"],
+    ["Marketplace category", "Marktplatzkategorie", "Catégorie de la plateforme"],
+    ["Retail price", "Verkaufspreis", "Prix de vente"],
+    ["Rinse in cold water after wear until the water runs clear.", "Nach dem Tragen mit kaltem Wasser ausspülen, bis das Wasser klar bleibt.", "Après usage, rincer à l’eau froide jusqu’à ce que l’eau soit claire."],
+    ["Search Amazon", "Auf Amazon suchen", "Rechercher sur Amazon"],
+    ["Size guide", "Größentabelle", "Guide des tailles"],
+    ["UK dress size", "UK-Konfektionsgröße", "Taille de vêtements UK"],
+    ["A close-fitting gusset can help reduce leaks; no menstrual product can guarantee against leaks in every situation.", "Ein eng anliegender Zwickel kann helfen, Auslaufen zu reduzieren. Ein vollständiger Schutz ist situationsabhängig.", "Un gousset ajusté peut aider à limiter les fuites. Le niveau de protection varie selon la situation."],
+    ["A small rotation makes care easier. Most people begin with three to five pairs.", "Ein kleiner Vorrat zum Wechseln erleichtert die Pflege. Die meisten beginnen mit drei bis fünf Stück.", "Avoir quelques sous-vêtements à alterner simplifie l’entretien. La plupart des personnes commencent avec trois à cinq pièces."],
+    ["Check how they feel throughout the day and change as needed.", "Achten Sie im Tagesverlauf auf das Tragegefühl und wechseln Sie die Unterwäsche bei Bedarf.", "Vérifiez votre confort au fil de la journée et changez de sous-vêtement si nécessaire."],
+    ["If a pair begins leaking sooner than expected, check the fit, review whether your flow has changed, and follow the washing instructions.", "Wenn die Unterwäsche früher als erwartet ausläuft, prüfen Sie den Sitz, achten Sie auf Veränderungen Ihrer Blutung und befolgen Sie die Waschanleitung.", "Si une fuite survient plus tôt que prévu, vérifiez l’ajustement, tenez compte de l’évolution du flux et suivez les consignes de lavage."],
+    ["🩺 A fresh pair of Hailaflo underwear.", "🩺 Frische HailaFlo-Unterwäsche zum Wechseln.", "🩺 Un sous-vêtement HailaFlo propre de rechange."],
+    [". Always allow them to air-dry completely before putting them away!", ". Lassen Sie die Unterwäsche vor dem Wegräumen vollständig an der Luft trocknen.", ". Laissez toujours les sous-vêtements sécher complètement à l’air libre avant de les ranger."],
+    [". However, like any menstrual product, it can leak if it fits poorly.", ". Wie bei jedem Menstruationsprodukt kann es bei schlechtem Sitz zu Auslaufen kommen.", ". Comme toute protection menstruelle, elle peut laisser passer des fuites si elle est mal ajustée."],
+    ["Check that the waistband and leg openings sit snugly without digging in.", "Bund und Beinabschlüsse sollten eng anliegen, ohne einzuschneiden.", "Vérifiez que la ceinture et les ouvertures des jambes sont ajustées sans comprimer."],
+    ["Fit and changing", "Passform und Wechseln", "Ajustement et changement"],
+    ["The gusset includes these layers:", "Der Zwickel besteht aus folgenden Schichten:", "Le gousset se compose des couches suivantes :"],
+    ["is reusable underwear with a built-in, 4-layer gusset for period care.", "ist wiederverwendbare Periodenunterwäsche mit integriertem vierlagigem Zwickel.", "est un sous-vêtement menstruel réutilisable avec un gousset intégré à quatre couches."],
+    ["use fabric softener, bleach, or stain removers. These can damage the fabric.", "Weichspüler, Bleichmittel oder Fleckenentferner verwenden. Sie können den Stoff beschädigen.", "utiliser d’assouplissant, d’eau de Javel ni de détachant. Ces produits peuvent abîmer le tissu."],
+    ["Ultra-Soft Eco Bamboo/Cotton Blend", "Ultraweicher Bambus-Baumwoll-Mix", "Mélange éco bambou et coton ultra-doux"],
+    ["Performance Active Polyester Blend", "Funktionaler Polyester-Mix für Sport und Bewegung", "Mélange de polyester technique pour le sport"],
+    ["A soft, breathable blend for everyday wear and lounging.", "Ein weicher, atmungsaktiver Mix für Alltag und Freizeit.", "Un mélange doux et respirant pour le quotidien et la détente."],
+    ["A lightweight, moisture-wicking, quick-drying blend for workouts and active days.", "Ein leichter, feuchtigkeitsableitender und schnelltrocknender Mix für Sport und aktive Tage.", "Un mélange léger qui évacue l’humidité et sèche vite, pour les entraînements et les journées actives."],
+    ["The flat snap-button wings wrap and fasten underneath HailaFlo briefs. For boxer shorts, fasten the wings together underneath the topper and lay it flat inside.", "Die flachen Flügel mit Druckknöpfen werden unter dem HailaFlo-Slip geschlossen. Für Boxershorts die Flügel unter der Einlage schließen und diese flach hineinlegen.", "Repliez et fermez les ailettes à boutons-pression sous la culotte HailaFlo. Pour les boxers, fermez les ailettes sous l’insert et posez-le à plat à l’intérieur."],
+    ["Apparel & Accessories > Underwear & Sleepwear > Women's Underwear > Period Panties", "Bekleidung und Accessoires > Unterwäsche und Nachtwäsche > Damenunterwäsche > Periodenslips", "Vêtements et accessoires > Sous-vêtements et vêtements de nuit > Sous-vêtements pour femmes > Culottes menstruelles"],
+    ["Apparel & Accessories > Underwear & Sleepwear > Women's Underwear > Boy Shorts", "Bekleidung und Accessoires > Unterwäsche und Nachtwäsche > Damenunterwäsche > Boxershorts", "Vêtements et accessoires > Sous-vêtements et vêtements de nuit > Sous-vêtements pour femmes > Boxers"],
+    ["HailaFlo Adaptive All-in-One Period Underwear Briefs", "HailaFlo Adaptive All-in-One Periodenslips", "Culottes menstruelles adaptatives tout-en-un HailaFlo"],
+    ["One high-waist reusable period brief with a slim All-in-One Absorbency Core and snug leak-guard cuffs.", "Ein wiederverwendbarer High-Waist-Periodenslip mit dünnem All-in-One-Saugkern und eng anliegenden Beinabschlüssen.", "Une culotte menstruelle réutilisable taille haute avec un noyau absorbant tout-en-un fin et des bords anti-fuites ajustés."],
+    ["These OEKO-TEX certified leakproof menstrual panties are high-waist reusable period underwear briefs with an ultra-thin Adaptive All-in-One Absorbency Core. Flat seams and snug leak-guard cuffs keep the fit smooth.", "Diese wiederverwendbaren, auslaufsicheren High-Waist-Periodenslips sind OEKO-TEX-zertifiziert und haben einen ultradünnen adaptiven All-in-One-Saugkern. Flache Nähte und eng anliegende Beinabschlüsse sorgen für einen glatten Sitz.", "Ces culottes menstruelles anti-fuites réutilisables taille haute, certifiées OEKO-TEX, intègrent un noyau absorbant adaptatif tout-en-un ultra-fin. Les coutures plates et les bords ajustés offrent une coupe discrète."],
+    ["Made with OEKO-TEX Standard 100 Class 1 certified materials. Machine washable.", "Aus Materialien, die nach OEKO-TEX Standard 100, Klasse 1 zertifiziert sind. Maschinenwaschbar.", "Confection en matières certifiées OEKO-TEX Standard 100, classe 1. Lavable en machine."],
+    ["1 × HailaFlo All-in-One Brief", "1 × HailaFlo All-in-One-Slip", "1 × culotte tout-en-un HailaFlo"],
+    ["Silky-soft and breathable for a gentle feel against the skin.", "Seidig weich und atmungsaktiv für ein angenehmes Hautgefühl.", "Soyeux et respirant, doux au contact de la peau."],
+    ["Lightweight, moisture-wicking, and quick-drying for sports, active days, and school gym.", "Leicht, feuchtigkeitsableitend und schnelltrocknend für Sport, aktive Tage und Schulsport.", "Léger, il évacue l’humidité et sèche vite, pour le sport, les journées actives et les cours d’EPS."],
+    ["Select your standard UK dress size for a secure fit. Do not size up.", "Wählen Sie Ihre übliche UK-Konfektionsgröße für einen sicheren Sitz.", "Choisissez votre taille de vêtements UK habituelle pour un bon maintien."],
+    ["Use the optional Quickstep Topper for extra absorbency on heavier days.", "Verwenden Sie bei stärkerer Blutung die optionale Quickstep-Einlage für zusätzliche Saugkraft.", "Utilisez l’insert Quickstep en option pour plus d’absorption les jours de flux abondant."],
+    ["HailaFlo Leak-Proof Period Boxer Shorts", "HailaFlo Auslaufsichere Periodenboxershorts", "Boxers menstruels anti-fuites HailaFlo"],
+    ["One full-coverage period boxer with extended front-to-back protection for heavy-flow nights, gym, and lounging.", "Eine gut bedeckende Periodenboxershorts mit verlängertem Schutz von vorn bis hinten für Nächte mit starker Blutung, Sport und Freizeit.", "Un boxer menstruel couvrant avec une protection étendue de l’avant à l’arrière, pour les nuits de flux abondant, le sport et la détente."],
+    ["Leak-proof reusable period boxer shorts with All-in-One Absorbency and extended front-to-back coverage. Designed as overnight heavy flow menstrual underwear, these OEKO-TEX certified anti-leak boy shorts also work for gym, sleep, and everyday period care.", "Wiederverwendbare, auslaufsichere Periodenboxershorts mit All-in-One-Saugkern und verlängertem Schutz von vorn bis hinten. Die OEKO-TEX-zertifizierten Shorts eignen sich bei starker Blutung für die Nacht, den Sport und den Alltag.", "Boxer menstruel réutilisable anti-fuites avec absorption tout-en-un et protection étendue de l’avant à l’arrière. Conçu pour les nuits de flux abondant, ce shorty certifié OEKO-TEX convient aussi au sport et au quotidien."],
+    ["Made with OEKO-TEX Standard 100 Class 1 certified fabrics.", "Aus Stoffen, die nach OEKO-TEX Standard 100, Klasse 1 zertifiziert sind.", "Confection en tissus certifiés OEKO-TEX Standard 100, classe 1."],
+    ["1 × HailaFlo All-in-One Boxer Short", "1 × HailaFlo All-in-One-Boxershorts", "1 × boxer tout-en-un HailaFlo"],
+    ["Soft, breathable bamboo and cotton for sleep and lounging.", "Weiche, atmungsaktive Bambus- und Baumwollmischung für die Nacht und zum Entspannen.", "Mélange doux et respirant de bambou et coton pour dormir et se détendre."],
+    ["An athletic stretch blend that moves with you during gym sessions, yoga, and sports.", "Ein elastischer Sportstoff, der beim Training, Yoga und Sport jede Bewegung mitmacht.", "Un tissu extensible qui accompagne vos mouvements à la salle, au yoga et pendant le sport."],
+    ["Use the optional QuickSwap Topper for extra absorbency on heavy-flow days or nights.", "Verwenden Sie bei starker Blutung tagsüber oder nachts die optionale QuickSwap-Einlage für zusätzliche Saugkraft.", "Utilisez l’insert QuickSwap en option pour plus d’absorption lors des journées ou nuits de flux abondant."],
+    ["HailaFlo Weekday Period Briefs Bundle", "HailaFlo Periodenslip-Set für den Alltag", "Lot de culottes menstruelles du quotidien HailaFlo"],
+    ["Three All-in-One Absorbency period briefs in your chosen fabric and size for school, work, or travel.", "Drei Periodenslips mit All-in-One-Saugkern in Material und Größe Ihrer Wahl für Schule, Arbeit oder Reisen.", "Trois culottes menstruelles à absorption tout-en-un dans la matière et la taille de votre choix, pour l’école, le travail ou les voyages."],
+    ["The Weekday Period Briefs Bundle is a 3-in-1 multi-pack of eco leakproof underwear for school, work, or travel. All three reusable briefs feature All-in-One Absorbency and come in your chosen fabric and size.", "Das 3er-Set auslaufsicherer Periodenslips ist für Schule, Arbeit und Reisen gedacht. Alle drei wiederverwendbaren Slips haben einen All-in-One-Saugkern und kommen in Material und Größe Ihrer Wahl.", "Ce lot de trois culottes menstruelles anti-fuites convient à l’école, au travail et aux voyages. Les trois culottes réutilisables offrent une absorption tout-en-un, dans la matière et la taille de votre choix."],
+    ["Made with OEKO-TEX certified materials.", "Aus OEKO-TEX-zertifizierten Materialien.", "Confection en matières certifiées OEKO-TEX."],
+    ["3 × HailaFlo All-in-One Absorbency Briefs", "3 × HailaFlo Slips mit All-in-One-Saugkern", "3 × culottes HailaFlo à absorption tout-en-un"],
+    ["Soft, breathable bamboo and cotton with a gentle feel for everyday wear.", "Weiche, atmungsaktive Bambus- und Baumwollmischung für ein angenehmes Tragegefühl im Alltag.", "Mélange doux et respirant de bambou et coton, agréable à porter au quotidien."],
+    ["Moisture-wicking and quick-drying, with a sleek fit under gym leggings or trousers.", "Feuchtigkeitsableitend und schnelltrocknend, mit glattem Sitz unter Leggings oder Hosen.", "Évacue l’humidité, sèche vite et reste discret sous un legging ou un pantalon."],
+    ["Use the optional QuickSwap Topper for extra absorbency on heavier days.", "Verwenden Sie bei stärkerer Blutung die optionale QuickSwap-Einlage für zusätzliche Saugkraft.", "Utilisez l’insert QuickSwap en option pour plus d’absorption les jours de flux abondant."],
+    ["Three black HailaFlo high-waist period briefs in the Weekday Bundle", "Drei schwarze HailaFlo High-Waist-Periodenslips im Alltagsset", "Trois culottes menstruelles taille haute noires du lot HailaFlo"],
+    ["HailaFlo Overnight Period Boxer Shorts Bundle", "HailaFlo Periodenboxershorts-Set für die Nacht", "Lot de boxers menstruels de nuit HailaFlo"],
+    ["Three All-in-One Absorbency boxer shorts in your chosen fabric and size for heavy-flow nights and lounging.", "Drei Boxershorts mit All-in-One-Saugkern in Material und Größe Ihrer Wahl für Nächte mit starker Blutung und zum Entspannen.", "Trois boxers à absorption tout-en-un dans la matière et la taille de votre choix, pour les nuits de flux abondant et la détente."],
+    ["This Overnight Period Boxer Shorts Bundle is a 3-in-1 multi-pack of anti-leak sleep and loungewear for heavy flow. Each reusable pair has All-in-One Absorbency and an extra-wide leak barrier.", "Das 3er-Set auslaufsicherer Periodenboxershorts ist zum Schlafen und Entspannen bei starker Blutung gedacht. Jede wiederverwendbare Shorts hat einen All-in-One-Saugkern und eine extrabreite Auslaufbarriere.", "Ce lot de trois boxers menstruels anti-fuites est conçu pour le sommeil et la détente en cas de flux abondant. Chaque boxer réutilisable intègre une absorption tout-en-un et une barrière anti-fuites extra-large."],
+    ["Made with OEKO-TEX certified materials, with flat seams and a tagless design.", "Aus OEKO-TEX-zertifizierten Materialien, mit flachen Nähten und ohne Etikett.", "Confection en matières certifiées OEKO-TEX, avec coutures plates et sans étiquette."],
+    ["3 × HailaFlo All-in-One Absorbency Boxer Shorts", "3 × HailaFlo Boxershorts mit All-in-One-Saugkern", "3 × boxers HailaFlo à absorption tout-en-un"],
+    ["A soft, breathable bamboo/cotton blend for overnight wear.", "Ein weicher, atmungsaktiver Bambus-Baumwoll-Mix für die Nacht.", "Un mélange doux et respirant de bambou et coton pour la nuit."],
+    ["A sleek, lightweight, moisture-wicking blend for sleeping and lounging.", "Ein glatter, leichter, feuchtigkeitsableitender Mix zum Schlafen und Entspannen.", "Un mélange lisse et léger qui évacue l’humidité, pour dormir et se détendre."],
+    ["Three black HailaFlo period boxer shorts in the Overnight Bundle", "Drei schwarze HailaFlo Periodenboxershorts im Nachtset", "Trois boxers menstruels noirs du lot de nuit HailaFlo"],
+    ["HailaFlo Mixed Cycle Period Underwear Pack", "HailaFlo Kombiset mit Periodenunterwäsche", "Lot mixte de sous-vêtements menstruels HailaFlo"],
+    ["Two everyday period briefs and one overnight period boxer, all with built-in All-in-One Absorbency.", "Zwei Periodenslips für den Alltag und eine Periodenboxershorts für die Nacht, jeweils mit integriertem All-in-One-Saugkern.", "Deux culottes menstruelles pour le quotidien et un boxer menstruel de nuit, tous avec absorption tout-en-un intégrée."],
+    ["The Mixed Cycle Period Underwear Pack is a reusable 3-pack of custom All-in-One briefs and boxers. It includes two slim everyday briefs and one full-coverage overnight boxer in your chosen fabric and size.", "Das wiederverwendbare 3er-Kombiset enthält zwei dünne All-in-One-Slips für den Alltag und eine gut bedeckende Boxershorts für die Nacht, jeweils in Material und Größe Ihrer Wahl.", "Ce lot réutilisable de trois sous-vêtements tout-en-un comprend deux culottes fines pour le quotidien et un boxer couvrant pour la nuit, dans la matière et la taille de votre choix."],
+    ["All three garments come in your chosen fabric and size and use OEKO-TEX certified materials.", "Alle drei Teile kommen in Material und Größe Ihrer Wahl und bestehen aus OEKO-TEX-zertifizierten Materialien.", "Les trois pièces sont proposées dans la matière et la taille de votre choix, avec des matières certifiées OEKO-TEX."],
+    ["2 × HailaFlo All-in-One Briefs", "2 × HailaFlo All-in-One-Slips", "2 × culottes tout-en-un HailaFlo"],
+    ["1 × HailaFlo Overnight Boxer Short", "1 × HailaFlo Boxershorts für die Nacht", "1 × boxer de nuit HailaFlo"],
+    ["Soft, breathable bamboo and cotton for day and night wear.", "Weiche, atmungsaktive Bambus- und Baumwollmischung für Tag und Nacht.", "Mélange doux et respirant de bambou et coton, pour le jour et la nuit."],
+    ["Moisture-wicking, quick-drying performance fabric for gym and sports days.", "Feuchtigkeitsableitender, schnelltrocknender Funktionsstoff für Sport und Training.", "Tissu technique qui évacue l’humidité et sèche vite, pour la salle et le sport."],
+    ["An optional QuickSwap Topper adds extra absorbency to either style.", "Die optionale QuickSwap-Einlage erhöht die Saugkraft bei beiden Modellen.", "L’insert QuickSwap en option apporte une absorption supplémentaire aux deux modèles."],
+    ["Two black HailaFlo period briefs and one overnight boxer short on a light grey background", "Zwei schwarze HailaFlo Periodenslips und eine Boxershorts für die Nacht auf hellgrauem Hintergrund", "Deux culottes menstruelles noires HailaFlo et un boxer de nuit sur fond gris clair"],
+    ["HailaFlo First-Period Teen Starter Kit", "HailaFlo Starterset für die erste Periode", "Kit premières règles HailaFlo pour ados"],
+    ["A first-period gift set with two briefs, one boxer, two snap-on toppers, two waterproof pouches, and an illustrated guidebook.", "Ein Geschenkset für die erste Periode mit zwei Slips, einer Boxershorts, zwei Einlagen mit Druckknöpfen, zwei wasserdichten Beuteln und einem illustrierten Ratgeber.", "Un coffret premières règles avec deux culottes, un boxer, deux inserts à pression, deux pochettes étanches et un guide illustré."],
+    ["This First-Period Teen Starter Kit is an all-in-one modular menstrual system and school period underwear gift set for girls. It includes reusable briefs, an overnight boxer, snap-on Quickstep toppers, waterproof bags, and the illustrated My First Cycle guidebook.", "Das modulare All-in-One-Geschenkset für die erste Periode begleitet Jugendliche im Schulalltag. Es enthält wiederverwendbare Slips, eine Boxershorts für die Nacht, Quickstep-Einlagen mit Druckknöpfen, wasserdichte Beutel und den illustrierten Ratgeber My First Cycle.", "Ce coffret tout-en-un pour les premières règles accompagne les adolescentes à l’école. Il comprend des culottes réutilisables, un boxer de nuit, des inserts Quickstep à pression, des pochettes étanches et le guide illustré My First Cycle."],
+    ["The period underwear uses OEKO-TEX Standard 100 Class 1 certified materials.", "Die Periodenunterwäsche besteht aus Materialien, die nach OEKO-TEX Standard 100, Klasse 1 zertifiziert sind.", "Les sous-vêtements menstruels sont confectionnés en matières certifiées OEKO-TEX Standard 100, classe 1."],
+    ["2 × QuickSwap Toppers", "2 × QuickSwap-Einlagen", "2 × inserts QuickSwap"],
+    ["2 × Waterproof Pouch Bags", "2 × wasserdichte Beutel", "2 × pochettes étanches"],
+    ["1 × My First Cycle illustrated guidebook", "1 × illustrierter Ratgeber My First Cycle", "1 × guide illustré My First Cycle"],
+    ["The teen kit comes in XS, S, M, and L. Use the UK size guide to choose a snug, comfortable fit.", "Das Set ist in XS, S, M und L erhältlich. Nutzen Sie die UK-Größentabelle für einen sicheren, bequemen Sitz.", "Le kit est disponible en XS, S, M et L. Consultez le guide des tailles UK pour choisir une coupe ajustée et confortable."],
+    ["Use an included topper for extra absorbency and store it in a waterproof pouch after use.", "Verwenden Sie eine beiliegende Einlage für zusätzliche Saugkraft und bewahren Sie sie nach dem Gebrauch in einem wasserdichten Beutel auf.", "Utilisez un insert fourni pour plus d’absorption et rangez-le dans une pochette étanche après usage."],
+    ["HailaFlo Full Cycle System", "HailaFlo Komplettset für den Zyklus", "Système complet pour le cycle HailaFlo"],
+    ["A heavy-flow period underwear bundle with three day briefs, one overnight boxer, and one QuickSwap Topper.", "Ein Set Periodenunterwäsche für starke Blutungen mit drei Slips für den Tag, einer Boxershorts für die Nacht und einer QuickSwap-Einlage.", "Un lot de sous-vêtements menstruels pour flux abondant, avec trois culottes de jour, un boxer de nuit et un insert QuickSwap."],
+    ["Complete Heavy-Flow Armor for unpredictable periods. The Full Cycle System includes three reusable All-in-One Absorbency day briefs, one overnight boxer, and one QuickSwap Topper.", "Umfassender Schutz bei starker oder unregelmäßiger Blutung. Das Komplettset enthält drei wiederverwendbare Tagesslips mit All-in-One-Saugkern, eine Boxershorts für die Nacht und eine QuickSwap-Einlage.", "Une protection complète pour les règles abondantes ou imprévisibles. Le système comprend trois culottes de jour réutilisables à absorption tout-en-un, un boxer de nuit et un insert QuickSwap."],
+    ["The underwear uses OEKO-TEX certified materials and comes in your chosen fabric and size.", "Die Unterwäsche besteht aus OEKO-TEX-zertifizierten Materialien und kommt in Material und Größe Ihrer Wahl.", "Les sous-vêtements sont confectionnés en matières certifiées OEKO-TEX, dans la matière et la taille de votre choix."],
+    ["3 × HailaFlo All-in-One Day Briefs", "3 × HailaFlo All-in-One-Tagesslips", "3 × culottes de jour tout-en-un HailaFlo"],
+    ["1 × HailaFlo All-in-One Overnight Boxer", "1 × HailaFlo All-in-One-Boxershorts für die Nacht", "1 × boxer de nuit tout-en-un HailaFlo"],
+    ["1 × QuickSwap Topper", "1 × QuickSwap-Einlage", "1 × insert QuickSwap"],
+    ["A soft, breathable bamboo/cotton blend for everyday wear.", "Ein weicher, atmungsaktiver Bambus-Baumwoll-Mix für den Alltag.", "Un mélange doux et respirant de bambou et coton pour le quotidien."],
+    ["A sleek, moisture-wicking, quick-drying fabric for active days.", "Ein glatter, feuchtigkeitsableitender und schnelltrocknender Stoff für aktive Tage.", "Un tissu lisse qui évacue l’humidité et sèche vite, pour les journées actives."],
+    ["Use the included QuickSwap Topper for extra absorbency on heavier days.", "Verwenden Sie die beiliegende QuickSwap-Einlage für zusätzliche Saugkraft bei stärkerer Blutung.", "Utilisez l’insert QuickSwap fourni pour plus d’absorption les jours de flux abondant."],
+    ["Three black HailaFlo day briefs, one overnight boxer short, and one QuickSwap Topper", "Drei schwarze HailaFlo Tagesslips, eine Boxershorts für die Nacht und eine QuickSwap-Einlage", "Trois culottes de jour noires HailaFlo, un boxer de nuit et un insert QuickSwap"],
+    ["Black", "Schwarz", "Noir"],
+    ["Grey", "Grau", "Gris"],
+    ["QuickSwap Topper", "QuickSwap-Einlage", "Insert QuickSwap"],
+    ["Quickstep Topper", "Quickstep-Einlage", "Insert Quickstep"],
+    ["HailaFlo period briefs in black", "Schwarze HailaFlo Periodenslips", "Culottes menstruelles HailaFlo noires"],
+    ["HailaFlo period briefs in grey", "Graue HailaFlo Periodenslips", "Culottes menstruelles HailaFlo grises"],
+    ["HailaFlo period boxer shorts in black", "Schwarze HailaFlo Periodenboxershorts", "Boxers menstruels HailaFlo noirs"],
+    ["HailaFlo period boxer shorts in grey", "Graue HailaFlo Periodenboxershorts", "Boxers menstruels HailaFlo gris"],
+    ["Where to buy", "Bezugsquellen", "Où acheter"],
+    ["Shop HailaFlo on Amazon", "HailaFlo bei Amazon kaufen", "Acheter HailaFlo sur Amazon"],
+    ["Shop HailaFlo on TikTok Shop", "HailaFlo im TikTok Shop kaufen", "Acheter HailaFlo sur TikTok Shop"],
+    ["Show product photo 1", "Produktfoto 1 anzeigen", "Afficher la photo 1 du produit"],
+    ["Show product photo 2", "Produktfoto 2 anzeigen", "Afficher la photo 2 du produit"],
+    ["Show product photo 3", "Produktfoto 3 anzeigen", "Afficher la photo 3 du produit"],
+    ["Show product photo 4", "Produktfoto 4 anzeigen", "Afficher la photo 4 du produit"],
+    ["Colours for HailaFlo Adaptive All-in-One Period Underwear Briefs", "Farben für HailaFlo Adaptive All-in-One Periodenslips", "Couleurs des culottes menstruelles adaptatives HailaFlo"],
+    ["Colours for HailaFlo Leak-Proof Period Boxer Shorts", "Farben für HailaFlo Auslaufsichere Periodenboxershorts", "Couleurs des boxers menstruels anti-fuites HailaFlo"],
+  ];
+  for (const [english, german, french] of storefrontTranslations) {
+    dictionaries.de[english] = german;
+    dictionaries.fr[english] = french;
+  }
+
   const supportedLanguages = ['en', 'de', 'fr'];
   const norm = s => s.trim().replace(/\s+/g, ' ');
   const browserLanguage = () => {
@@ -2154,6 +2298,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function translateNodes(lang) {
     const dict = dictionaries[lang];
+    const description = document.querySelector('meta[name="description"]');
+    if (description) {
+      if (description.__orig_content === undefined) description.__orig_content = description.content;
+      const originalDescription = description.__orig_content;
+      description.content = dict?.[norm(originalDescription)] || originalDescription;
+    }
+
     const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         if (!node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
@@ -2223,7 +2374,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const mobileMenuLinks = document.querySelector('.mobile-menu ul');
   if (mobileMenuLinks) mobileMenuLinks.after(makeToggle());
 
-  // Re-apply the current language whenever the cart re-renders dynamic content.
+  // Re-apply the current language when storefront interactions replace text or attributes.
   document.addEventListener('haila:rerender', function () {
     if (currentLang() !== 'en') translateNodes(currentLang());
   });
