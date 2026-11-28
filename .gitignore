@@ -2,3 +2,8 @@ node_modules/
 
 tailwind.config-old.js
 .gitattributes
+
+/assets/images/.DS_Store
+/AGENTS.md
+/DESIGN_REFERENCE.md
+/DESIGN_SPEC.md

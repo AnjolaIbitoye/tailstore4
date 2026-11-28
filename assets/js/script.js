@@ -36,45 +36,57 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 
-/* shop collection + absorbency filter */
+/* Shop search and sorting */
 document.addEventListener('DOMContentLoaded', function () {
-  const categoryPills = document.querySelectorAll('.collection-filter');
-  const absorbencyPills = document.querySelectorAll('.absorbency-filter');
-  const allPills = document.querySelectorAll('.filter-pill');
-  const productCards = document.querySelectorAll('#products-grid > [data-category]');
-  const activeFiltersContainer = document.getElementById('active-filters');
   const searchInputs = document.querySelectorAll('input[placeholder="Search for products..."]');
   const productGrid = document.getElementById('products-grid');
+  if (!productGrid) return;
+
+  productGrid.innerHTML = PRODUCT_CATALOG.map(item => productCard(item, 'w-full h-40 sm:h-48 object-cover rounded-none', 'p-4', true)).join('');
+  const productCards = Array.from(productGrid.querySelectorAll('[data-product-card]'));
   const sortSelect = document.getElementById('product-sort');
   const featuredOrder = new Map(Array.from(productCards).map(function (card, index) { return [card, index]; }));
-  const absorbencyRank = { Regular: 1, Heavy: 2, 'Super Heavy': 3 };
   let searchQuery = '';
 
-  if ((!categoryPills.length && !absorbencyPills.length) || !productCards.length) return;
+  productCards.forEach(function (card, index) {
+    const swatches = card.querySelectorAll('[data-colour]');
+    if (!swatches.length) return;
 
-  function getActive(pills) {
-    return Array.from(pills).filter(pill => pill.classList.contains('is-active'));
-  }
+    const product = PRODUCT_CATALOG[index];
+    const links = card.querySelectorAll('a');
+    const image = card.querySelector('img');
+    swatches.forEach(function (swatch) {
+      swatch.addEventListener('click', function () {
+        const colour = swatch.dataset.colour;
+        image.src = swatch.dataset.photo;
+        image.alt = product.imageAlt + ' in ' + colour.toLowerCase();
+        links.forEach(link => { link.href = productUrl(product) + '&color=' + colour; });
+        swatches.forEach(function (option) {
+          const selected = option === swatch;
+          option.setAttribute('aria-pressed', String(selected));
+          option.classList.toggle('is-active', selected);
+        });
+      });
+    });
+  });
 
   function sortProducts(sortValue) {
-    if (!productGrid) return;
-
     const cards = Array.from(productCards);
     cards.sort(function (leftCard, rightCard) {
       const featuredDifference = featuredOrder.get(leftCard) - featuredOrder.get(rightCard);
 
-      if (sortValue === 'name-asc' || sortValue === 'name-desc') {
-        const leftName = leftCard.querySelector('img')?.alt || '';
-        const rightName = rightCard.querySelector('img')?.alt || '';
-        const nameDifference = leftName.localeCompare(rightName, undefined, { sensitivity: 'base' });
-        return sortValue === 'name-desc' ? -nameDifference : nameDifference;
+      if (sortValue === 'price-asc' || sortValue === 'price-desc') {
+        const leftPrice = PRODUCT_CATALOG[featuredOrder.get(leftCard)].price;
+        const rightPrice = PRODUCT_CATALOG[featuredOrder.get(rightCard)].price;
+        const priceDifference = sortValue === 'price-desc' ? rightPrice - leftPrice : leftPrice - rightPrice;
+        return priceDifference || featuredDifference;
       }
 
-      if (sortValue === 'absorbency-asc' || sortValue === 'absorbency-desc') {
-        const rankDifference = absorbencyRank[leftCard.dataset.absorbency] - absorbencyRank[rightCard.dataset.absorbency];
-        if (rankDifference !== 0) {
-          return sortValue === 'absorbency-desc' ? -rankDifference : rankDifference;
-        }
+      if (sortValue === 'name-asc' || sortValue === 'name-desc') {
+        const leftName = leftCard.querySelector('[data-product-name]').textContent;
+        const rightName = rightCard.querySelector('[data-product-name]').textContent;
+        const nameDifference = leftName.localeCompare(rightName, undefined, { sensitivity: 'base' });
+        return sortValue === 'name-desc' ? -nameDifference : nameDifference;
       }
 
       return featuredDifference;
@@ -84,73 +96,12 @@ document.addEventListener('DOMContentLoaded', function () {
     cards.forEach(function (card) { fragment.appendChild(card); });
     productGrid.appendChild(fragment);
   }
-  function applyFilter() {
-    const activeCategories = getActive(categoryPills).map(pill => pill.dataset.value);
-    const activeAbsorbencies = getActive(absorbencyPills).map(pill => pill.dataset.value);
-
+  function applySearch() {
     productCards.forEach(function (card) {
-      const matchesCategory = activeCategories.length === 0 || activeCategories.includes(card.dataset.category);
-      const matchesAbsorbency = activeAbsorbencies.length === 0 || card.dataset.absorbency === 'Any' || activeAbsorbencies.includes(card.dataset.absorbency);
-      const title = (card.querySelector('a')?.textContent || card.querySelector('img')?.alt || '').toLowerCase();
-      const matchesSearch = searchQuery === '' || title.includes(searchQuery);
-      card.classList.toggle('hidden', !(matchesCategory && matchesAbsorbency && matchesSearch));
-    });
-  }
-
-  function renderActiveFilters() {
-    if (!activeFiltersContainer) return;
-    activeFiltersContainer.innerHTML = '';
-
-    const activeFilters = [
-      ...getActive(categoryPills).map(pill => ({ type: 'category', value: pill.dataset.value })),
-      ...getActive(absorbencyPills).map(pill => ({ type: 'absorbency', value: pill.dataset.value }))
-    ];
-
-    activeFilters.forEach(function (filter) {
-      const tag = document.createElement('span');
-      tag.className = 'active-filter-tag inline-flex items-center gap-2 bg-primary text-white text-sm px-3 py-1 rounded-full';
-      tag.textContent = filter.value + ' ';
-
-      const removeBtn = document.createElement('button');
-      removeBtn.type = 'button';
-      removeBtn.className = 'active-filter-remove';
-      removeBtn.setAttribute('aria-label', 'Remove ' + filter.value + ' filter');
-      removeBtn.dataset.type = filter.type;
-      removeBtn.dataset.value = filter.value;
-      removeBtn.textContent = '\u00D7';
-
-      tag.appendChild(removeBtn);
-      activeFiltersContainer.appendChild(tag);
-    });
-    document.dispatchEvent(new Event('haila:rerender'));
-  }
-
-  function handleFilterChange() {
-    applyFilter();
-    renderActiveFilters();
-  }
-
-  allPills.forEach(function (pill) {
-    pill.addEventListener('click', function () {
-      pill.classList.toggle('is-active');
-      if (pill.classList.contains('collection-filter') || pill.classList.contains('absorbency-filter')) {
-        handleFilterChange();
-      }
-    });
-  });
-
-  if (activeFiltersContainer) {
-    activeFiltersContainer.addEventListener('click', function (e) {
-      const removeBtn = e.target.closest('.active-filter-remove');
-      if (!removeBtn) return;
-
-      const pills = removeBtn.dataset.type === 'category' ? categoryPills : absorbencyPills;
-      const matchingPill = Array.from(pills).find(pill => pill.dataset.value === removeBtn.dataset.value);
-
-      if (matchingPill) {
-        matchingPill.classList.remove('is-active');
-        handleFilterChange();
-      }
+      const product = PRODUCT_CATALOG[featuredOrder.get(card)];
+      const searchableText = ['Period Underwear', card.textContent, product.description].join(' ').toLowerCase();
+      const matchesSearch = searchQuery === '' || searchableText.includes(searchQuery);
+      card.classList.toggle('hidden', !matchesSearch);
     });
   }
 
@@ -159,12 +110,12 @@ document.addEventListener('DOMContentLoaded', function () {
     input.addEventListener('input', function () {
       searchQuery = input.value.trim().toLowerCase();
       searchInputs.forEach(function (other) { if (other !== input) other.value = input.value; });
-      applyFilter();
+      applySearch();
     });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        applyFilter();
+        applySearch();
       }
     });
   });
@@ -174,16 +125,7 @@ document.addEventListener('DOMContentLoaded', function () {
       sortProducts(sortSelect.value);
     });
   }
-  // Pre-select a category filter when arriving via a nav link like shop.html?category=Postpartum
   const params = new URLSearchParams(window.location.search);
-  const requestedCategory = params.get('category');
-  if (requestedCategory) {
-    const matchingCategoryPill = Array.from(categoryPills).find(pill => pill.dataset.value === requestedCategory);
-    if (matchingCategoryPill) {
-      matchingCategoryPill.classList.add('is-active');
-      handleFilterChange();
-    }
-  }
 
   // Apply a search term passed from another page, e.g. shop.html?search=leggings
   const requestedSearch = params.get('search');
@@ -195,7 +137,7 @@ document.addEventListener('DOMContentLoaded', function () {
       searchField.classList.remove('hidden');
       searchField.classList.add('search-slide-down');
     }
-    applyFilter();
+    applySearch();
   }
 });
 
@@ -419,359 +361,345 @@ function toggleDropdown(id, show) {
   }
 }
 
-function changeImage(element) {
-  var mainImage = document.getElementById('main-image');
-  if (!mainImage) return;
-  mainImage.src = element.getAttribute('data-full');
-}
+const FABRIC_OPTIONS = [
+  {
+    name: 'Ultra-Soft Eco Bamboo/Cotton Blend',
+    description: 'A soft, breathable blend for everyday wear and lounging.'
+  },
+  {
+    name: 'Performance Active Polyester Blend',
+    description: 'A lightweight, moisture-wicking, quick-drying blend for workouts and active days.'
+  }
+];
+
+const UK_SIZES = [
+  ['XS', '6–8'], ['S', '8–10'], ['M', '12'], ['L', '14'], ['XL', '16'], ['2XL', '18']
+];
+
+const BRIEF_IMAGES = [
+  'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/1.PNG',
+  'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/2.PNG',
+  'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/3.PNG',
+  'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/4.PNG'
+];
+const BOXER_IMAGES = [
+  'assets/images/HailaFlo%20Boxer%20Shorts%20black/1.PNG',
+  'assets/images/HailaFlo%20Boxer%20Shorts%20black/2.PNG',
+  'assets/images/HailaFlo%20Boxer%20Shorts%20black/3.PNG',
+  'assets/images/HailaFlo%20Boxer%20Shorts%20black/4.PNG'
+];
+const GREY_BRIEF_IMAGES = BRIEF_IMAGES.map((image, index) => {
+  const greyImage = image.replace('black-/', 'grey/');
+  return index === 1 ? greyImage.replace('.PNG', '.png') : greyImage;
+});
+const GREY_BOXER_IMAGES = BOXER_IMAGES.map(image => image.replace('black/', 'grey/'));
+const STARTER_KIT_IMAGE = 'assets/images/Haila%20_period_kit.png';
+const TOPPER_FIT = 'The flat snap-button wings wrap and fasten underneath HailaFlo briefs. For boxer shorts, fasten the wings together underneath the topper and lay it flat inside.';
+const CATEGORY_ROOT = "Apparel & Accessories > Underwear & Sleepwear > Women's Underwear > ";
+const CATALOG_PRICE = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
 
 const PRODUCT_CATALOG = [
   {
     slug: 'stretchy-briefs',
-    name: 'High Waist Period Briefs',
-    code: 'HAILAFLO-001',
-    amazonUrl: 'https://www.amazon.com/s?k=HailaFlo%20Stretchy%20Briefs', // TODO: replace with the real Amazon listing URL
-    tiktokUrl: 'https://www.tiktok.com/@hailaflo.ng',
-    category: 'Period Underwear',
-    price: 19.99,
-    comparePrice: 24.99,
-    absorbency: ['Light', 'Regular', 'Heavy'],
-    defaultAbsorbency: 'Regular',
-    sizes: ['XS', 'S', 'M', 'L', 'XL'],
-    defaultSize: 'M',
-    colors: ['Black', 'Grey'],
-    defaultColor: 'Black',
-    image: 'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/1.PNG',
-    gallery: ['assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/1.PNG', 'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/2.PNG', 'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/3.PNG', 'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/4.PNG'],
-    imagesByColor: {
-      Black: ['assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/1.PNG', 'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/2.PNG', 'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/3.PNG', 'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/4.PNG'],
-      Grey: ['assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20grey/1.PNG', 'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20grey/2.png', 'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20grey/3.PNG', 'assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20grey/4.PNG']
-    },
-    shortDescription: 'Soft, stretchy comfort for everyday wear with reliable leak protection.',
-    longTitle: 'Everyday comfort designed to move with your routine.',
-    longDescription: 'Stretchy Briefs combine breathable fabric and absorbent layers for a smooth, secure fit from morning to night.',
-    highlight1: 'A slim multi-layer core absorbs quickly while staying flexible under clothing.',
-    highlight2: 'Soft edge seams reduce pressure and help prevent digging around the waist and legs.'
+    name: 'HailaFlo Adaptive All-in-One Period Underwear Briefs',
+    price: 27.99,
+    categoryPath: CATEGORY_ROOT + 'Period Panties',
+    amazonSearch: 'https://www.amazon.com/s?k=HailaFlo%20Stretchy%20Briefs',
+    gallery: [...BRIEF_IMAGES, ...GREY_BRIEF_IMAGES],
+    imageAlt: 'HailaFlo period briefs',
+    summary: 'One high-waist reusable period brief with a slim All-in-One Absorbency Core and snug leak-guard cuffs.',
+    contents: ['1 × HailaFlo All-in-One Brief'],
+    description: 'These OEKO-TEX certified leakproof menstrual panties are high-waist reusable period underwear briefs with an ultra-thin Adaptive All-in-One Absorbency Core. Flat seams and snug leak-guard cuffs keep the fit smooth.',
+    garmentDetails: ['Made with OEKO-TEX Standard 100 Class 1 certified materials. Machine washable.'],
+    fabricDescriptions: [
+      'Silky-soft and breathable for a gentle feel against the skin.',
+      'Lightweight, moisture-wicking, and quick-drying for sports, active days, and school gym.'
+    ],
+    sizeNote: 'Select your standard UK dress size for a secure fit. Do not size up.',
+    topperName: 'Quickstep Topper',
+    topper: 'Use the optional Quickstep Topper for extra absorbency on heavier days.'
   },
   {
     slug: 'boxer-shorts',
-    name: 'Boxer Shorts',
-    code: 'HAILAFLO-002',
-    amazonUrl: 'https://www.amazon.com/s?k=HailaFlo%20Boxer%20Shorts', // TODO: replace with the real Amazon listing URL
-    tiktokUrl: 'https://www.tiktok.com/@hailaflo.ng',
-    category: 'Period Underwear',
-    price: 27.99,
-    absorbency: ['Regular', 'Heavy', 'Super Heavy'],
-    defaultAbsorbency: 'Heavy',
-    sizes: ['S', 'M', 'L', 'XL'],
-    defaultSize: 'M',
-    colors: ['Black', 'Grey'],
-    defaultColor: 'Black',
-    image: 'assets/images/HailaFlo%20Boxer%20Shorts%20black/1.PNG',
-    gallery: ['assets/images/HailaFlo%20Boxer%20Shorts%20black/1.PNG', 'assets/images/HailaFlo%20Boxer%20Shorts%20black/2.PNG', 'assets/images/HailaFlo%20Boxer%20Shorts%20black/3.PNG', 'assets/images/HailaFlo%20Boxer%20Shorts%20black/4.PNG'],
-    imagesByColor: {
-      Black: ['assets/images/HailaFlo%20Boxer%20Shorts%20black/1.PNG', 'assets/images/HailaFlo%20Boxer%20Shorts%20black/2.PNG', 'assets/images/HailaFlo%20Boxer%20Shorts%20black/3.PNG', 'assets/images/HailaFlo%20Boxer%20Shorts%20black/4.PNG'],
-      Grey: ['assets/images/HailaFlo%20Boxer%20Shorts%20grey/1.PNG', 'assets/images/HailaFlo%20Boxer%20Shorts%20grey/2.PNG', 'assets/images/HailaFlo%20Boxer%20Shorts%20grey/3.PNG', 'assets/images/HailaFlo%20Boxer%20Shorts%20grey/4.PNG']
-    },
-    shortDescription: 'Relaxed fit with reliable leak protection and wider coverage.',
-    longTitle: 'Extended coverage for rest days and overnight confidence.',
-    longDescription: 'Boxer Shorts provide fuller cut support and dependable absorbency for heavier-flow moments and longer wear windows.',
-    highlight1: 'Longer leg design helps prevent shifting and supports secure movement.',
-    highlight2: 'High-capacity gusset offers extended absorbency for all-day and overnight use.'
+    name: 'HailaFlo Leak-Proof Period Boxer Shorts',
+    price: 29.99,
+    categoryPath: CATEGORY_ROOT + 'Boy Shorts',
+    amazonSearch: 'https://www.amazon.com/s?k=HailaFlo%20Boxer%20Shorts',
+    gallery: [...BOXER_IMAGES, ...GREY_BOXER_IMAGES],
+    imageAlt: 'HailaFlo period boxer shorts',
+    summary: 'One full-coverage period boxer with extended front-to-back protection for heavy-flow nights, gym, and lounging.',
+    contents: ['1 × HailaFlo All-in-One Boxer Short'],
+    description: 'Leak-proof reusable period boxer shorts with All-in-One Absorbency and extended front-to-back coverage. Designed as overnight heavy flow menstrual underwear, these OEKO-TEX certified anti-leak boy shorts also work for gym, sleep, and everyday period care.',
+    garmentDetails: ['Made with OEKO-TEX Standard 100 Class 1 certified fabrics.'],
+    fabricDescriptions: [
+      'Soft, breathable bamboo and cotton for sleep and lounging.',
+      'An athletic stretch blend that moves with you during gym sessions, yoga, and sports.'
+    ],
+    topper: 'Use the optional QuickSwap Topper for extra absorbency on heavy-flow days or nights.'
+  },
+  {
+    slug: 'weekday-period-briefs-bundle',
+    name: 'HailaFlo Weekday Period Briefs Bundle',
+    price: 74.99,
+    gallery: ['assets/images/hailaflo-weekday-briefs-bundle.jpg', BRIEF_IMAGES[0], BRIEF_IMAGES[1]],
+    imageAlt: 'Three black HailaFlo high-waist period briefs in the Weekday Bundle',
+    summary: 'Three All-in-One Absorbency period briefs in your chosen fabric and size for school, work, or travel.',
+    contents: ['3 × HailaFlo All-in-One Absorbency Briefs'],
+    description: 'The Weekday Period Briefs Bundle is a 3-in-1 multi-pack of eco leakproof underwear for school, work, or travel. All three reusable briefs feature All-in-One Absorbency and come in your chosen fabric and size.',
+    garmentDetails: ['Made with OEKO-TEX certified materials.'],
+    fabricDescriptions: [
+      'Soft, breathable bamboo and cotton with a gentle feel for everyday wear.',
+      'Moisture-wicking and quick-drying, with a sleek fit under gym leggings or trousers.'
+    ],
+    topper: 'Use the optional QuickSwap Topper for extra absorbency on heavier days.'
+  },
+  {
+    slug: 'overnight-period-boxer-shorts-bundle',
+    name: 'HailaFlo Overnight Period Boxer Shorts Bundle',
+    price: 84.99,
+    gallery: ['assets/images/hailaflo-overnight-boxer-bundle.jpg', BOXER_IMAGES[0], BOXER_IMAGES[1]],
+    imageAlt: 'Three black HailaFlo period boxer shorts in the Overnight Bundle',
+    summary: 'Three All-in-One Absorbency boxer shorts in your chosen fabric and size for heavy-flow nights and lounging.',
+    contents: ['3 × HailaFlo All-in-One Absorbency Boxer Shorts'],
+    description: 'This Overnight Period Boxer Shorts Bundle is a 3-in-1 multi-pack of anti-leak sleep and loungewear for heavy flow. Each reusable pair has All-in-One Absorbency and an extra-wide leak barrier.',
+    garmentDetails: ['Made with OEKO-TEX certified materials, with flat seams and a tagless design.'],
+    fabricDescriptions: [
+      'A soft, breathable bamboo/cotton blend for overnight wear.',
+      'A sleek, lightweight, moisture-wicking blend for sleeping and lounging.'
+    ]
+  },
+  {
+    slug: 'mixed-cycle-period-underwear-pack',
+    name: 'HailaFlo Mixed Cycle Period Underwear Pack',
+    price: 78.99,
+    gallery: ['assets/images/hailaflo-mixed-cycle-pack.jpg', BRIEF_IMAGES[0], BOXER_IMAGES[0]],
+    imageAlt: 'Two black HailaFlo period briefs and one overnight boxer short on a light grey background',
+    summary: 'Two everyday period briefs and one overnight period boxer, all with built-in All-in-One Absorbency.',
+    contents: ['2 × HailaFlo All-in-One Briefs', '1 × HailaFlo Overnight Boxer Short'],
+    description: 'The Mixed Cycle Period Underwear Pack is a reusable 3-pack of custom All-in-One briefs and boxers. It includes two slim everyday briefs and one full-coverage overnight boxer in your chosen fabric and size.',
+    garmentDetails: ['All three garments come in your chosen fabric and size and use OEKO-TEX certified materials.'],
+    fabricDescriptions: [
+      'Soft, breathable bamboo and cotton for day and night wear.',
+      'Moisture-wicking, quick-drying performance fabric for gym and sports days.'
+    ],
+    topper: 'An optional QuickSwap Topper adds extra absorbency to either style.'
   },
   {
     slug: 'period-starter-pack',
-    name: 'Period Starter Pack',
-    tiktokUrl: 'https://www.tiktok.com/@hailaflo.ng',
-    category: 'Period Underwear',
-    absorbency: [],
-    sizes: [],
-    colors: [],
-    image: 'assets/images/Haila%20_period_kit.png',
-    gallery: ['assets/images/Haila%20_period_kit.png'],
-    shortDescription: 'A thoughtfully put-together kit with period underwear and useful care essentials.',
-    longTitle: 'A convenient introduction to HailaFlo period care.',
-    longDescription: 'A convenient set of period-care essentials.'
+    name: 'HailaFlo First-Period Teen Starter Kit',
+    price: 84.99,
+    categoryPath: CATEGORY_ROOT + 'Period Panties',
+    teen: true,
+    gallery: [STARTER_KIT_IMAGE, BRIEF_IMAGES[0], BOXER_IMAGES[0]],
+    imageAlt: 'HailaFlo starter kit packaging',
+    summary: 'A first-period gift set with two briefs, one boxer, two snap-on toppers, two waterproof pouches, and an illustrated guidebook.',
+    contents: ['2 × HailaFlo All-in-One Briefs', '1 × HailaFlo Overnight Boxer Short', '2 × QuickSwap Toppers', '2 × Waterproof Pouch Bags', '1 × My First Cycle illustrated guidebook'],
+    description: 'This First-Period Teen Starter Kit is an all-in-one modular menstrual system and school period underwear gift set for girls. It includes reusable briefs, an overnight boxer, snap-on Quickstep toppers, waterproof bags, and the illustrated My First Cycle guidebook.',
+    garmentDetails: ['The period underwear uses OEKO-TEX Standard 100 Class 1 certified materials.'],
+    sizeNote: 'The teen kit comes in XS, S, M, and L. Use the UK size guide to choose a snug, comfortable fit.',
+    topper: 'Use an included topper for extra absorbency and store it in a waterproof pouch after use.'
   },
   {
-    slug: 'gym-leggings',
-    name: 'Gym Leggings',
-    code: 'HAILAFLO-004',
-    amazonUrl: 'https://www.amazon.com/s?k=HailaFlo%20Gym%20Leggings', // TODO: replace with the real Amazon listing URL
-    tiktokUrl: 'https://www.tiktok.com/@hailaflo.ng',
-    category: 'HailaFlo Active',
-    price: 34.99,
-    absorbency: ['Regular', 'Heavy'],
-    defaultAbsorbency: 'Heavy',
-    sizes: ['S', 'M', 'L', 'XL'],
-    defaultSize: 'M',
-    colors: ['Black', 'Grey'],
-    defaultColor: 'Black',
-    image: 'assets/images/products/4.jpg',
-    gallery: ['assets/images/products/4.jpg', 'assets/images/single-product/2.jpg', 'assets/images/single-product/3.jpg', 'assets/images/single-product/4.jpg', 'assets/images/single-product/5.jpg'],
-    shortDescription: 'High-performance leggings built for movement and secure protection.',
-    longTitle: 'Performance support engineered for active cycle days.',
-    longDescription: 'Gym Leggings are built with stretch recovery and absorbent support, helping you train confidently through every session.',
-    highlight1: 'Compression-inspired fit keeps fabric stable through high-motion workouts.',
-    highlight2: 'Sweat-managing and absorbent layers work together for dry, focused training.'
-  },
-  {
-    slug: 'gym-shorts',
-    name: 'Gym Shorts',
-    code: 'HAILAFLO-005',
-    amazonUrl: 'https://www.amazon.com/s?k=HailaFlo%20Gym%20Shorts', // TODO: replace with the real Amazon listing URL
-    tiktokUrl: 'https://www.tiktok.com/@hailaflo.ng',
-    category: 'HailaFlo Active',
-    price: 24.99,
-    comparePrice: 29.99,
-    absorbency: ['Regular', 'Heavy'],
-    defaultAbsorbency: 'Regular',
-    sizes: ['XS', 'S', 'M', 'L', 'XL'],
-    defaultSize: 'M',
-    colors: ['Black', 'Grey'],
-    defaultColor: 'Black',
-    image: 'assets/images/products/5.jpg',
-    gallery: ['assets/images/products/5.jpg', 'assets/images/single-product/1.jpg', 'assets/images/single-product/2.jpg', 'assets/images/single-product/4.jpg', 'assets/images/single-product/5.jpg'],
-    shortDescription: 'Breathable shorts made for high-intensity workouts.',
-    longTitle: 'Lightweight mobility for training, errands, and recovery.',
-    longDescription: 'Gym Shorts are optimized for airflow and stretch, with core absorbency support for confidence during active hours.',
-    highlight1: 'Quick-drying outer fabric keeps the short feeling light during movement.',
-    highlight2: 'Supportive inner layer helps keep protection centered while you train.'
-  },
-  {
-    slug: 'swimwear',
-    name: 'Swimwear',
-    code: 'HAILAFLO-006',
-    amazonUrl: 'https://www.amazon.com/s?k=HailaFlo%20Swimwear', // TODO: replace with the real Amazon listing URL
-    tiktokUrl: 'https://www.tiktok.com/@hailaflo.ng',
-    category: 'HailaFlo Active',
-    price: 44.99,
-    absorbency: ['Regular', 'Heavy', 'Super Heavy'],
-    defaultAbsorbency: 'Super Heavy',
-    sizes: ['XS', 'S', 'M', 'L', 'XL'],
-    defaultSize: 'M',
-    colors: ['Black', 'Grey'],
-    defaultColor: 'Black',
-    image: 'assets/images/products/6.jpg',
-    gallery: ['assets/images/products/6.jpg', 'assets/images/single-product/2.jpg', 'assets/images/single-product/3.jpg', 'assets/images/single-product/4.jpg', 'assets/images/single-product/5.jpg'],
-    shortDescription: 'Leak-proof swimwear for worry-free pool and beach days.',
-    longTitle: 'Water-ready protection without compromising style.',
-    longDescription: 'Swimwear combines secure fit construction with absorbent protection designed for confidence in and around water.',
-    highlight1: 'Quick-rinse fabrics support clean transitions from water to dry wear.',
-    highlight2: 'Streamlined silhouette offers active support with minimal bulk.'
-  },
-  {
-    slug: 'period-activewear',
-    name: 'Period Activewear',
-    code: 'HAILAFLO-007',
-    amazonUrl: 'https://www.amazon.com/s?k=HailaFlo%20Period%20Activewear', // TODO: replace with the real Amazon listing URL
-    tiktokUrl: 'https://www.tiktok.com/@hailaflo.ng',
-    category: 'Other',
-    price: 32.99,
-    comparePrice: 39.99,
-    absorbency: ['Heavy', 'Super Heavy'],
-    defaultAbsorbency: 'Super Heavy',
-    sizes: ['S', 'M', 'L', 'XL'],
-    defaultSize: 'L',
-    colors: ['Black', 'Grey'],
-    defaultColor: 'Black',
-    image: 'assets/images/products/7.jpg',
-    gallery: ['assets/images/products/7.jpg', 'assets/images/single-product/1.jpg', 'assets/images/single-product/2.jpg', 'assets/images/single-product/3.jpg', 'assets/images/single-product/4.jpg'],
-    shortDescription: 'Versatile activewear designed for period days and busy routines.',
-    longTitle: 'All-day support from commute to cooldown.',
-    longDescription: 'Period Activewear bridges lifestyle and performance with reliable absorbency and stretch-first comfort.',
-    highlight1: 'Adaptive fit contours to movement for all-day wear comfort.',
-    highlight2: 'High-capacity absorbent core supports longer intervals between changes.'
-  },
-  {
-    slug: 'postpartum-recovery-set',
-    name: 'Postpartum Recovery Set',
-    code: 'HAILAFLO-008',
-    amazonUrl: 'https://www.amazon.com/s?k=HailaFlo%20Postpartum%20Recovery%20Set', // TODO: replace with the real Amazon listing URL
-    tiktokUrl: 'https://www.tiktok.com/@hailaflo.ng',
-    category: 'Postpartum',
-    price: 36.99,
-    absorbency: ['Heavy', 'Super Heavy'],
-    defaultAbsorbency: 'Super Heavy',
-    sizes: ['S', 'M', 'L', 'XL', '2XL'],
-    defaultSize: 'L',
-    colors: ['Black', 'Grey'],
-    defaultColor: 'Black',
-    image: 'assets/images/products/8.jpg',
-    gallery: ['assets/images/products/8.jpg', 'assets/images/single-product/2.jpg', 'assets/images/single-product/3.jpg', 'assets/images/single-product/4.jpg', 'assets/images/single-product/5.jpg'],
-    shortDescription: 'Gentle, high-coverage support for postpartum recovery weeks.',
-    longTitle: 'Comfort-forward essentials for postpartum care.',
-    longDescription: 'Postpartum Recovery Set provides soft structure, extended coverage, and absorbent peace of mind during early recovery.',
-    highlight1: 'Soft-touch waistband and seams are designed to feel gentle on sensitive skin.',
-    highlight2: 'High-coverage cut supports comfort throughout longer rest periods.'
+    slug: 'full-cycle-system',
+    name: 'HailaFlo Full Cycle System',
+    price: 104.99,
+    gallery: ['assets/images/hailaflo-full-cycle-system.jpg', BRIEF_IMAGES[0], BOXER_IMAGES[0]],
+    imageAlt: 'Three black HailaFlo day briefs, one overnight boxer short, and one QuickSwap Topper',
+    summary: 'A heavy-flow period underwear bundle with three day briefs, one overnight boxer, and one QuickSwap Topper.',
+    contents: ['3 × HailaFlo All-in-One Day Briefs', '1 × HailaFlo All-in-One Overnight Boxer', '1 × QuickSwap Topper'],
+    description: 'Complete Heavy-Flow Armor for unpredictable periods. The Full Cycle System includes three reusable All-in-One Absorbency day briefs, one overnight boxer, and one QuickSwap Topper.',
+    garmentDetails: ['The underwear uses OEKO-TEX certified materials and comes in your chosen fabric and size.'],
+    fabricDescriptions: [
+      'A soft, breathable bamboo/cotton blend for everyday wear.',
+      'A sleek, moisture-wicking, quick-drying fabric for active days.'
+    ],
+    topper: 'Use the included QuickSwap Topper for extra absorbency on heavier days.'
   }
 ];
 
-const PRODUCT_BY_SLUG = PRODUCT_CATALOG.reduce(function (map, item) {
-  map[item.slug] = item;
-  return map;
-}, {});
+function productUrl(product) {
+  return 'single-product-page.html?product=' + product.slug;
+}
 
-/* dynamic single-product-page rendering */
+function productCard(product, imageClasses, paddingClass, showColours = false) {
+  const greyPhoto = showColours && product.gallery.find(image => image.includes('%20grey/'));
+  const url = productUrl(product);
+  const cardClasses = `bg-white ${paddingClass} rounded-none block overflow-hidden hover-lift hover-zoom`;
+  const image = `<img src="${product.gallery[0]}" alt="${product.imageAlt}${greyPhoto ? ' in black' : ''}" class="${imageClasses}">`;
+  const details = `
+      <p class="catalog-card-name" data-product-name>${product.name}</p>
+      <p class="catalog-card-summary">${product.summary}</p>
+      <p class="catalog-card-price">${CATALOG_PRICE.format(product.price)}</p>`;
+
+  if (!greyPhoto) {
+    return `<a href="${url}" class="${cardClasses}" data-product-card><div class="catalog-card-photos">${image}</div>${details}</a>`;
+  }
+
+  return `
+    <article class="${cardClasses}" data-product-card>
+      <a href="${url}&amp;color=Black" class="catalog-card-photos">${image}</a>
+      <div class="catalog-card-colours" role="group" aria-label="Colours for ${product.name}">
+        <button type="button" class="product-color-chip catalog-card-colour--black is-active"
+                data-colour="Black" data-photo="${product.gallery[0]}" aria-label="Black" aria-pressed="true"></button>
+        <button type="button" class="product-color-chip catalog-card-colour--grey"
+                data-colour="Grey" data-photo="${greyPhoto}" aria-label="Grey" aria-pressed="false"></button>
+      </div>
+      <a href="${url}&amp;color=Black" class="catalog-card-link">${details}</a>
+    </article>`;
+}
+
 document.addEventListener('DOMContentLoaded', function () {
-  const productPageRoot = document.querySelector('[data-product-page]');
-  if (!productPageRoot) return;
+  if (!document.querySelector('[data-product-page]')) return;
 
   const params = new URLSearchParams(window.location.search);
   const slug = params.get('product') || 'stretchy-briefs';
-  const product = PRODUCT_BY_SLUG[slug] || PRODUCT_CATALOG[0];
-  if (product.category !== 'Period Underwear') {
+  if (['gym-leggings', 'gym-shorts', 'swimwear', 'period-activewear', 'postpartum-recovery-set'].includes(slug)) {
     window.location.replace('coming-soon.html');
     return;
   }
-  const requestedColor = params.get('color');
-  const selectedColor = product.colors.find(function (color) {
-    return color.toLowerCase() === (requestedColor || product.defaultColor).toLowerCase();
-  }) || product.defaultColor;
 
-  const selectedGallery = product.imagesByColor?.[selectedColor] || product.gallery;
-  const selectedImage = selectedGallery?.[0] || product.image;
-  const titleEl = document.getElementById('sp-title');
-  const codeEl = document.getElementById('sp-code');
-  const shortDescriptionEl = document.getElementById('sp-short-description');
-  const longTitleEl = document.getElementById('sp-long-title');
-  const longDescriptionEl = document.getElementById('sp-long-description');
-  const mainImageEl = document.getElementById('main-image');
-  const thumbsEl = document.getElementById('product-thumbnails');
-  const absorbencyEl = document.getElementById('sp-absorbency');
-  const sizeEl = document.getElementById('sp-size');
-  const colorsEl = document.getElementById('sp-color-options');
-  const relatedEl = document.getElementById('related-products-grid');
-  const h1 = document.querySelector('h1');
-  const highlightImage1 = document.getElementById('sp-highlight-image-1');
-  const highlightImage2 = document.getElementById('sp-highlight-image-2');
-  const buyAmazonEl = document.getElementById('sp-buy-amazon');
-  const buyTiktokEl = document.getElementById('sp-buy-tiktok');
-  const highlightText1 = document.getElementById('sp-highlight-text-1');
-  const highlightText2 = document.getElementById('sp-highlight-text-2');
+  const product = PRODUCT_CATALOG.find(item => item.slug === slug) || PRODUCT_CATALOG[0];
+  const sizes = product.teen ? UK_SIZES.slice(0, 4) : UK_SIZES;
+  const get = id => document.getElementById(id);
 
-  if (titleEl) titleEl.textContent = 'HailaFlo ' + product.name;
-  if (h1 && h1 !== titleEl) h1.textContent = 'HailaFlo ' + product.name;
-  if (codeEl) codeEl.textContent = ' ' + product.code;
-  if (shortDescriptionEl) shortDescriptionEl.textContent = product.shortDescription;
-  if (longTitleEl) longTitleEl.textContent = product.longTitle;
-  if (longDescriptionEl) longDescriptionEl.textContent = product.longDescription;
-  if (highlightText1) highlightText1.textContent = product.highlight1;
-  if (highlightText2) highlightText2.textContent = product.highlight2;
+  const mobileDetails = window.matchMedia('(max-width: 767px)');
+  const sections = document.querySelectorAll('[data-product-detail]');
+  const mobileOpen = new Map(Array.from(sections, section => [
+    section, section === section.parentElement.firstElementChild
+  ]));
 
-  if (mainImageEl) {
-    mainImageEl.src = selectedImage;
-    mainImageEl.alt = product.name;
-  }
-
-  if (buyAmazonEl) buyAmazonEl.href = product.amazonUrl || '#';
-  if (buyTiktokEl) buyTiktokEl.href = product.tiktokUrl || '#';
-  if (buyAmazonEl) buyAmazonEl.hidden = !product.amazonUrl;
-  if (buyTiktokEl) buyTiktokEl.hidden = !product.tiktokUrl;
-
-  [
-    [absorbencyEl, product.absorbency],
-    [sizeEl, product.sizes],
-    [colorsEl, product.colors]
-  ].forEach(function ([optionEl, values]) {
-    const optionSummary = optionEl?.closest('.product-option-summary');
-    if (optionSummary) optionSummary.hidden = !values.length;
-  });
-
-  if (!product.sizes.length) {
-    const sizeChartBtn = document.getElementById('open-size-chart');
-    const sizeTab = document.getElementById('size-shape-tab');
-    const sizeContent = document.getElementById('size-shape-content');
-    if (sizeChartBtn) sizeChartBtn.hidden = true;
-    if (sizeTab) sizeTab.hidden = true;
-    if (sizeContent) sizeContent.hidden = true;
-  }
-
-  if (product.slug === 'period-starter-pack') {
-    const overviewGrid = document.querySelector('.product-overview-grid');
-    const specificationGroups = overviewGrid?.querySelectorAll('.product-spec-group');
-    const detailsIntroHeading = document.querySelector('.product-description-heading');
-    const additionalInfoTab = document.getElementById('additional-info-tab');
-    const additionalInfoContent = document.getElementById('additional-info-content');
-    if (detailsIntroHeading) detailsIntroHeading.textContent = 'A convenient place to start';
-    if (specificationGroups?.[0]) {
-      const heading = specificationGroups[0].querySelector('h3');
-      const contentsList = document.createElement('ul');
-      contentsList.className = 'list-disc pl-5 space-y-2';
-      [
-        '1 short',
-        '1 brief',
-        '1 reusable pad',
-        'Plant based washing liquid',
-        'HAILA scrunchie',
-        'Small recycle bag',
-        'HAILA first period guidebook'
-      ].forEach(function (item) {
-        const listItem = document.createElement('li');
-        listItem.textContent = item;
-        contentsList.appendChild(listItem);
-      });
-      if (heading) heading.textContent = "What's included";
-      specificationGroups[0].replaceChildren(...(heading ? [heading, contentsList] : [contentsList]));
-    }
-    if (specificationGroups?.[1]) specificationGroups[1].hidden = true;
-    if (additionalInfoTab) additionalInfoTab.hidden = true;
-    if (additionalInfoContent) additionalInfoContent.hidden = true;
-  }
-
-  if (thumbsEl) {
-    thumbsEl.innerHTML = selectedGallery.map(function (img, idx) {
-      return '<div><img onclick="changeImage(this)" data-full="' + img + '" src="' + img + '" class="object-cover object-center max-h-30 max-w-full rounded-lg cursor-pointer" alt="' + product.name + ' image ' + (idx + 1) + '"></div>';
-    }).join('');
-  }
-
-  if (highlightImage1) highlightImage1.src = selectedGallery[1] || selectedImage;
-  if (highlightImage2) highlightImage2.src = selectedGallery[2] || selectedImage;
-
-  if (absorbencyEl) {
-    absorbencyEl.innerHTML = product.absorbency.map(function (value) {
-      return '<span class="product-option-value">' + value + '</span>';
-    }).join('');
-  }
-
-  if (sizeEl) {
-    sizeEl.innerHTML = product.sizes.map(function (value) {
-      return '<span class="product-option-value">' + value + '</span>';
-    }).join('');
-  }
-
-  if (colorsEl) {
-    const COLOR_HEX = { 'Black': '#1a1a1a', 'Grey': '#9ca3af', 'Gray': '#9ca3af' };
-    colorsEl.innerHTML = product.colors.map(function (value) {
-      const hex = COLOR_HEX[value] || '#cccccc';
-      const selected = value === selectedColor;
-      return '<span class="product-option-value product-option-value--color' + (selected ? ' is-selected' : '') + '" role="img" aria-label="' + value + (selected ? ', selected' : '') + '"><span class="product-option-swatch" style="background-color:' + hex + '"></span></span>';
-    }).join('');
-  }
-  const sizeChartBtn = document.getElementById('open-size-chart');
-  const sizeTab = document.getElementById('size-shape-tab');
-  if (sizeChartBtn && sizeTab) {
-    sizeChartBtn.addEventListener('click', function () {
-      sizeTab.click();
-      document.getElementById('size-shape-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  function syncProductDetails() {
+    sections.forEach(section => {
+      const summary = section.querySelector('summary');
+      if (mobileDetails.matches) {
+        section.classList.add('faq-item');
+        section.open = mobileOpen.get(section);
+        summary.removeAttribute('tabindex');
+      } else {
+        if (section.classList.contains('faq-item')) mobileOpen.set(section, section.open);
+        section.classList.remove('faq-item');
+        section.open = true;
+        summary.tabIndex = -1;
+      }
     });
   }
 
-  if (relatedEl) {
-    const related = PRODUCT_CATALOG.filter(function (item) { return item.category === 'Period Underwear' && item.slug !== product.slug; }).slice(0, 4);
-    relatedEl.innerHTML = related.map(function (item) {
-      return '<div class="w-[72%] shrink-0 snap-start px-2 mb-8 sm:w-1/2 sm:shrink sm:px-4 lg:w-1/4">' +
-               '<a href="single-product-page.html?product=' + item.slug + '" class="bg-white p-3 block rounded-none overflow-hidden hover-lift hover-zoom">' +
-                 '<img src="' + item.image + '" alt="' + item.name + '" class="w-full object-cover mb-4 rounded-none">' +
-                 '<p class="text-lg font-semibold mb-2 block">' + item.name + '</p>' +
-                 '<p class="my-2">' + item.category + '</p>' +
-                 '<p class="product-marketplace-cue"><i class="fa-solid fa-store" aria-hidden="true"></i> Marketplace options</p>' +
-               '</a>' +
-             '</div>';
-    }).join('');
+  syncProductDetails();
+  mobileDetails.addEventListener('change', syncProductDetails);
+
+
+  get('sp-title').textContent = product.name;
+  get('sp-price').textContent = CATALOG_PRICE.format(product.price);
+  const amazonLink = get('sp-amazon-search');
+  amazonLink.hidden = !product.amazonSearch;
+  if (product.amazonSearch) amazonLink.href = product.amazonSearch;
+  get('sp-short-description').textContent = product.summary;
+  get('sp-long-description').textContent = product.description;
+  const garmentDetails = get('sp-garment-details');
+  garmentDetails.hidden = !product.garmentDetails;
+  for (const detail of product.garmentDetails || []) {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = detail;
+    garmentDetails.appendChild(paragraph);
+  }
+  get('sp-contents').innerHTML = product.contents.map(item => '<li>' + item + '</li>').join('');
+  get('sp-topper').hidden = !product.topper;
+  if (product.topper) {
+    get('sp-topper-title').textContent = product.topperName || 'QuickSwap Topper';
+    get('sp-topper-description').textContent = product.topper + ' ' + TOPPER_FIT;
   }
 
-  document.title = 'HailaFlo | ' + product.name;
+  get('sp-category').hidden = !product.categoryPath;
+  if (product.categoryPath) get('sp-category-path').textContent = product.categoryPath;
+
+  const fabricSelect = get('sp-fabric');
+  for (const fabric of FABRIC_OPTIONS) {
+    fabricSelect.add(new Option(fabric.name, fabric.name));
+  }
+  const fabricDescriptions = product.fabricDescriptions || FABRIC_OPTIONS.map(fabric => fabric.description);
+  get('sp-fabric-details').innerHTML = FABRIC_OPTIONS.map((fabric, index) =>
+    '<dt>' + fabric.name + '</dt><dd>' + fabricDescriptions[index] + '</dd>'
+  ).join('');
+  fabricSelect.addEventListener('change', function () {
+    const index = FABRIC_OPTIONS.findIndex(fabric => fabric.name === fabricSelect.value);
+    get('sp-fabric-description').textContent = fabricDescriptions[index] || '';
+  });
+
+  if (product.sizeNote) get('sp-size-note').textContent = product.sizeNote;
+  const sizeSelect = get('sp-size');
+  for (const [size, ukSize] of sizes) {
+    sizeSelect.add(new Option(product.teen ? size : size + ' (UK ' + ukSize + ')', size));
+  }
+  get('sp-size-rows').innerHTML = sizes.map(([size, ukSize]) => `
+    <tr>
+      <th scope="row" class="px-6 py-4 border-b border-gray-line text-left text-sm text-gray-700">${size}</th>
+      <td class="px-6 py-4 border-b border-gray-line text-sm text-gray-700">${ukSize}</td>
+    </tr>`).join('');
+  const sizeTab = get('size-shape-tab');
+  get('open-size-chart').addEventListener('click', function () {
+    sizeTab.click();
+    sizeTab.focus({ preventScroll: true });
+    get('size-shape-content').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  const mainImage = get('main-image');
+  const thumbnails = get('product-thumbnails');
+  const colourPicker = get('sp-colours');
+  const greyPhotos = product.gallery.filter(image => image.includes('%20grey/'));
+
+  function renderGallery(photos, colour) {
+    function selectPhoto(index) {
+      const photo = photos[index];
+      mainImage.src = photo;
+      const alt = photo === product.gallery[0]
+        ? product.imageAlt
+        : photo.includes('Boxer%20Shorts') ? 'HailaFlo period boxer shorts' : 'HailaFlo period briefs';
+      mainImage.alt = colour ? alt + ' in ' + colour.toLowerCase() : alt;
+      photoButtons.forEach((button, position) => {
+        button.setAttribute('aria-pressed', String(position === index));
+      });
+    }
+
+    thumbnails.innerHTML = photos.map((photo, index) => `
+      <button type="button" aria-label="Show product photo ${index + 1}" aria-pressed="false">
+        <img src="${photo}" alt="">
+      </button>`).join('');
+    const photoButtons = thumbnails.querySelectorAll('button');
+    photoButtons.forEach((button, index) => {
+      button.addEventListener('click', () => selectPhoto(index));
+    });
+    selectPhoto(0);
+  }
+
+  if (greyPhotos.length) {
+    const blackPhotos = product.gallery.filter(image => !image.includes('%20grey/'));
+    const swatches = colourPicker.querySelectorAll('[data-colour]');
+    function selectColour(colour) {
+      swatches.forEach(swatch => {
+        const selected = swatch.dataset.colour === colour;
+        swatch.setAttribute('aria-pressed', String(selected));
+        swatch.classList.toggle('is-active', selected);
+      });
+      renderGallery(colour === 'Grey' ? greyPhotos : blackPhotos, colour);
+    }
+
+    swatches.forEach(swatch => {
+      swatch.addEventListener('click', () => selectColour(swatch.dataset.colour));
+    });
+    colourPicker.hidden = false;
+    selectColour(/^gr[ea]y$/i.test(params.get('color') || '') ? 'Grey' : 'Black');
+  } else {
+    renderGallery(product.gallery);
+  }
+
+  const related = PRODUCT_CATALOG.filter(item => item !== product).slice(0, 4);
+  get('related-products-grid').innerHTML = related.map(item =>
+    '<div class="w-[72%] shrink-0 snap-start px-2 mb-8 sm:w-1/2 sm:shrink sm:px-4 lg:w-1/4">' +
+      productCard(item, 'w-full object-cover rounded-none', 'p-3') + '</div>'
+  ).join('');
+
+  document.title = product.name;
+  document.querySelector('meta[name="description"]').content = product.description;
 });
 
 /* single product tabs */
@@ -799,28 +727,9 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 
-/* shop page filter show/hide */
-document.addEventListener('DOMContentLoaded', function() {
-    const toggleButton = document.getElementById('products-toggle-filters');
-    const filters = document.getElementById('filters');
-
-    if (toggleButton && filters) {
-        toggleButton.addEventListener('click', function() {
-            if (filters.classList.contains('hidden')) {
-                filters.classList.remove('hidden');
-                this.textContent = 'Hide Filters';
-            } else {
-                filters.classList.add('hidden');
-                this.textContent = 'Show Filters';
-            }
-            document.dispatchEvent(new Event('haila:rerender'));
-        });
-    }
-});
-
-/* shop page filter*/
+/* Shop sort arrow */
 document.addEventListener('DOMContentLoaded', function () {
-    const selectElement = document.querySelector('select');
+    const selectElement = document.getElementById('product-sort');
     const arrowDown = document.getElementById('arrow-down');
     const arrowUp = document.getElementById('arrow-up');
 
@@ -875,10 +784,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // Blog / care guide
     'Care Guide': 'Pflegeratgeber',
     'Discover HailaFlo Care Guide': 'Entdecke den HailaFlo-Pflegeratgeber',
-    'Learn how to choose the right absorbency, fit, and care routine for period underwear.': 'Erfahre, wie du die richtige Saugstärke, Passform und Pflege für Periodenunterwäsche wählst.',
+    "Learn how to find your fit and care for your period underwear.": "Erfahre, wie du die passende Größe findest und deine Periodenunterwäsche pflegst.",
     'Fit Guide': 'Passform-Guide',
-    'Choosing the Right Absorbency': 'Die richtige Saugstärke wählen',
-    'Learn how to match absorbency, rise, and fabric to your cycle so you stay dry and comfortable.': 'Erfahre, wie du Saugstärke, Bundhöhe und Stoff auf deinen Zyklus abstimmst, damit du trocken und bequem bleibst.',
+    "Finding the Right Fit": "Die richtige Passform finden",
+    "Learn how to check the fit at the waist and leg openings.": "Erfahre, wie du den Sitz am Bund und an den Beinöffnungen prüfst.",
     'Care Tips': 'Pflegetipps',
     'How to Wash Period Underwear': 'Periodenunterwäsche richtig waschen',
     'Rinse cold, wash gently, and air dry to keep your HailaFlo pieces performing well longer.': 'Kalt ausspülen, sanft waschen und an der Luft trocknen, damit deine HailaFlo-Teile länger gut funktionieren.',
@@ -898,20 +807,17 @@ document.addEventListener('DOMContentLoaded', function () {
     'Terms of Service': 'Nutzungsbedingungen',
     'FAQ': 'FAQ',
     // Shop page
-    'Show Filters': 'Filter anzeigen',
     'Featured': 'Empfohlen',
     'Name: A to Z': 'Name: A bis Z',
     'Name: Z to A': 'Name: Z bis A',
-    'Absorbency: Low to High': 'Saugstärke: niedrig bis hoch',
-    'Absorbency: High to Low': 'Saugstärke: hoch bis niedrig',
+    'Price: Low to High': 'Preis: aufsteigend',
+    'Price: High to Low': 'Preis: absteigend',
     'Collection': 'Kollektion',
-    'Absorbency': 'Saugstärke',
     'Coverage': 'Abdeckung',
     'Fit': 'Passform',
     'Protection level': 'Schutzstufe',
     'Regular': 'Normal',
     'Heavy': 'Stark',
-    'Super Heavy': 'Sehr stark',
     'Day': 'Tag',
     'Active': 'Aktiv',
     'Overnight': 'Nacht',
@@ -926,7 +832,6 @@ document.addEventListener('DOMContentLoaded', function () {
     'Boxer Shorts': 'Boxershorts',
     'Relaxed fit with reliable leak protection.': 'Lockere Passform mit zuverlässigem Auslaufschutz.',
     'Lace Briefs': 'Spitzenslip',
-    'Delicate lace design with hidden absorbency.': 'Zartes Spitzendesign mit verborgener Saugkraft.',
     'Gym Leggings': 'Sport-Leggings',
     'High-performance leggings built for movement.': 'Leistungsstarke Leggings für jede Bewegung.',
     'Gym Shorts': 'Sport-Shorts',
@@ -996,10 +901,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // Blog / care guide
     'Care Guide': "Guide d'entretien",
     'Discover HailaFlo Care Guide': "Découvrez le guide d'entretien HailaFlo",
-    'Learn how to choose the right absorbency, fit, and care routine for period underwear.': "Apprenez à choisir la bonne absorption, la coupe et l'entretien adaptés à vos culottes menstruelles.",
+    "Learn how to find your fit and care for your period underwear.": "Découvrez comment trouver la bonne coupe et entretenir vos culottes menstruelles.",
     'Fit Guide': 'Guide des tailles',
-    'Choosing the Right Absorbency': 'Choisir la bonne absorption',
-    'Learn how to match absorbency, rise, and fabric to your cycle so you stay dry and comfortable.': "Apprenez à adapter l'absorption, la hauteur de taille et le tissu à votre cycle pour rester au sec et à l'aise.",
+    "Finding the Right Fit": "Trouver la bonne coupe",
+    "Learn how to check the fit at the waist and leg openings.": "Découvrez comment vérifier la coupe à la taille et aux ouvertures des jambes.",
     'Care Tips': "Conseils d'entretien",
     'How to Wash Period Underwear': 'Comment laver les culottes menstruelles',
     'Rinse cold, wash gently, and air dry to keep your HailaFlo pieces performing well longer.': "Rincez à l'eau froide, lavez délicatement et laissez sécher à l'air libre pour préserver vos articles HailaFlo plus longtemps.",
@@ -1019,20 +924,17 @@ document.addEventListener('DOMContentLoaded', function () {
     'Terms of Service': "Conditions d'utilisation",
     'FAQ': 'FAQ',
     // Shop page
-    'Show Filters': 'Afficher les filtres',
     'Featured': 'Sélection',
     'Name: A to Z': 'Nom : A à Z',
     'Name: Z to A': 'Nom : Z à A',
-    'Absorbency: Low to High': 'Absorption : faible à élevée',
-    'Absorbency: High to Low': 'Absorption : élevée à faible',
+    'Price: Low to High': 'Prix : croissant',
+    'Price: High to Low': 'Prix : décroissant',
     'Collection': 'Collection',
-    'Absorbency': 'Absorption',
     'Coverage': 'Couverture',
     'Fit': 'Coupe',
     'Protection level': 'Niveau de protection',
     'Regular': 'Normal',
     'Heavy': 'Abondant',
-    'Super Heavy': 'Très abondant',
     'Day': 'Jour',
     'Active': 'Actif',
     'Overnight': 'Nuit',
@@ -1047,7 +949,6 @@ document.addEventListener('DOMContentLoaded', function () {
     'Boxer Shorts': 'Boxer',
     'Relaxed fit with reliable leak protection.': 'Coupe décontractée avec une protection fiable contre les fuites.',
     'Lace Briefs': 'Culotte en dentelle',
-    'Delicate lace design with hidden absorbency.': 'Dentelle délicate avec absorption invisible.',
     'Gym Leggings': 'Leggings de sport',
     'High-performance leggings built for movement.': 'Leggings haute performance conçus pour le mouvement.',
     'Gym Shorts': 'Short de sport',
@@ -1083,7 +984,6 @@ document.addEventListener('DOMContentLoaded', function () {
   const additionalTranslations = {
     de: {
 
-      "! On average, our advanced 4-layer technology is built to maintain its maximum, high-performance absorbency for at least": "! Im Durchschnitt ist unsere fortschrittliche 4-Lagen-Technologie so aufgebaut, dass sie ihre maximale, leistungsstarke Saugfähigkeit für mindestens einen Zeitraum beibehält",
       "(one for daytime and one for overnight protection), rinsing them after use and washing the entire set at the end of your cycle.": "(eines für den Tages- und eines für den Nachtschutz), spülen Sie sie nach Gebrauch aus und waschen Sie das gesamte Set am Ende Ihres Zyklus.",
       ",": ",",
       ", a great starting point for a full menstrual cycle is": ", ein guter Ausgangspunkt für einen vollständigen Menstruationszyklus",
@@ -1096,9 +996,6 @@ document.addEventListener('DOMContentLoaded', function () {
       ", your order details are securely synchronized with our backend systems to facilitate fast processing and shipping.": "Ihre Bestelldaten werden sicher mit unseren Backend-Systemen synchronisiert, um eine schnelle Bearbeitung und einen schnellen Versand zu ermöglichen.",
       ", your period underwear should fit snugly around your legs and waist without digging in. If the leg openings are too loose, gaps can cause leaks even if the underwear isn't full. We recommend checking our detailed size guide and measuring your hips to find your true match.": ", Ihre Periodenunterwäsche sollte eng an Ihren Beinen und Ihrer Taille anliegen, ohne einzuschneiden. Wenn die Beinöffnungen zu locker sind, können Lücken zu Undichtigkeiten führen, selbst wenn die Unterwäsche nicht voll ist. Wir empfehlen Ihnen, unsere detaillierte Größentabelle zu konsultieren und Ihre Hüften zu messen, um die richtige Passform zu finden.",
       ".": ".",
-      ". However, like any menstrual product, it can leak if it reaches full capacity or if it fits poorly.": ". Allerdings kann es, wie jedes Menstruationsprodukt, auslaufen, wenn es seine volle Kapazität erreicht oder schlecht sitzt.",
-      ". If you ever start to feel a slight sensation of moisture on the top layer, it is simply a sign that the core is at full capacity and it is time to swap to a fresh pair.": ". Wenn Sie jemals ein leichtes Gefühl von Feuchtigkeit auf der obersten Schicht spüren, ist das einfach ein Zeichen dafür, dass der Kern voll ausgelastet ist und es an der Zeit ist, auf ein frisches Paar umzusteigen.",
-      ". Softeners leave a microscopic film on the fabric that clogs the fibers, trapping moisture and bacteria inside the absorbent core. Always allow them to air-dry completely before putting them away!": ". Weichmacher hinterlassen einen mikroskopisch kleinen Film auf dem Stoff, der die Fasern verstopft und Feuchtigkeit und Bakterien im absorbierenden Kern festhält. Lassen Sie sie immer vollständig an der Luft trocknen, bevor Sie sie wegräumen!",
       ". The very first layer—the": ". Die allererste Schicht – die",
       "0% Plastic-Backed Stickiness:": "0 % Klebrigkeit auf Kunststoffrückseite:",
       "01": "01",
@@ -1110,16 +1007,12 @@ document.addEventListener('DOMContentLoaded', function () {
       "1. The Full Switch (5 to 7 Pairs)": "1. Der vollständige Schalter (5 bis 7 Paare)",
       "100% cotton": "100% Baumwolle",
       "100% sealed in its original product packaging": "100 % versiegelt in der Originalverpackung",
-      "10ml": "10 ml",
       "1–2 business days": "1–2 Werktage",
       "2": "2",
       "2 pairs per day": "2 Paar pro Tag",
       "2. How We Use Your Data": "2. Wie wir Ihre Daten verwenden",
       "2. The Part-Time Switch (3 to 4 Pairs)": "2. Der Teilzeitschalter (3 bis 4 Paare)",
-      "20ml": "20 ml",
       "28-30": "28-30",
-      "2x Heavy Plus Pairs": "2x Heavy Plus Paare",
-      "2x Regular Flow Pairs": "2x reguläre Flusspaare",
       "3": "3",
       "3. Data Sharing and Cross-Border Transfers (Germany Distribution)": "3. Datenaustausch und grenzüberschreitende Übermittlungen (Deutschland-Verteilung)",
       "3. The Backup / Starter Option (1 to 2 Pairs)": "3. Die Backup-/Starter-Option (1 bis 2 Paare)",
@@ -1132,32 +1025,20 @@ document.addEventListener('DOMContentLoaded', function () {
       "35-36": "35-36",
       "36-38": "36-38",
       "38-40": "38-40",
-      "3x Regular-Heavy Flow Pairs": "3x Regular-Heavy-Flow-Paare",
       "4": "4",
       "4-layer leak-proof technology": "4-lagige auslaufsichere Technologie",
       "4-layer technology": "4-Lagen-Technologie",
       "4. Data Retention and Security": "4. Datenaufbewahrung und Sicherheit",
       "40-42": "40-42",
-      "40ml": "40 ml",
       "42-44": "42-44",
       "46-48": "46-48",
       "5 to 7 pairs": "5 bis 7 Paare",
       "5. Your Legal Rights (NDPA & GDPR)": "5. Ihre gesetzlichen Rechte (NDPA & DSGVO)",
       "50 to 100 washes": "50 bis 100 Wäschen",
-      "60ml": "60 ml",
       "8 to 12 hours": "8 bis 12 Stunden",
-      "A close-fitting gusset and suitable absorbency can help reduce leaks; no menstrual product can guarantee against leaks in every situation.": "Ein eng anliegender Zwickel und eine geeignete Saugfähigkeit können dazu beitragen, Undichtigkeiten zu reduzieren; Kein Menstruationsprodukt kann in jeder Situation ein Auslaufen verhindern.",
-      "A five-pair starter collection can help cover a typical school week, depending on your teen's cycle and laundry routine:": "Eine Starterkollektion mit fünf Paaren kann dabei helfen, eine typische Schulwoche abzudecken, abhängig vom Zyklus und der Wäscheroutine Ihres Teenagers:",
-      "A gentle wash protects the absorbent layers": "Eine schonende Wäsche schont die saugfähigen Schichten",
-      "A slim multi-layer core absorbs quickly while staying flexible under clothing.": "Ein schlanker, mehrschichtiger Kern zieht schnell ein und bleibt gleichzeitig unter der Kleidung flexibel.",
-      "A small rotation makes care easier. Most people begin with three to five pairs, with a mix of absorbencies for lighter days, heavier flow, and overnight wear.": "Eine kleine Drehung erleichtert die Pflege. Die meisten Menschen beginnen mit drei bis fünf Paaren, mit einer Mischung aus Saugfähigkeiten für leichtere Tage, stärkeres Fließen und Tragen über Nacht.",
-      "Absorbency & fit": "Saugfähigkeit und Passform",
-      "Absorbency Level": "Saugfähigkeitsgrad",
-      "Absorbency:": "Saugfähigkeit:",
-      "Absorbency: Heavy": "Saugfähigkeit: Schwer",
-      "Absorbency: Regular": "Saugfähigkeit: Normal",
-      "Absorbent Core:": "Absorbierender Kern:",
-      "Absorbs up to": "Absorbiert bis zu",
+      "Wash gently and air dry": "Schonend waschen und an der Luft trocknen",
+      "The slim, layered gusset stays flexible under clothing.": "Der schmale, mehrlagige Zwickel bleibt unter der Kleidung flexibel.",
+      "Fit": "Passform",
       "Access": "Zugang",
       "Accuracy:": "Genauigkeit:",
       "Adaptive fit contours to movement for all-day wear comfort.": "Adaptive Passform passt sich der Bewegung an und sorgt für ganztägigen Tragekomfort.",
@@ -1170,8 +1051,7 @@ document.addEventListener('DOMContentLoaded', function () {
       "All-day support from commute to cooldown.": "Ganztägige Unterstützung vom Arbeitsweg bis zum Cooldown.",
       "Amazon": "Amazonas",
       "Analytical services like Google Analytics and social media advertising pixels (such as the TikTok Pixel) to optimize your browsing experience.": "Analysedienste wie Google Analytics und Social-Media-Werbepixel (wie das TikTok-Pixel) zur Optimierung Ihres Surferlebnisses.",
-      "Answers about absorbency, fit, materials, care, and everyday use.": "Antworten zu Saugfähigkeit, Passform, Materialien, Pflege und Alltagsgebrauch.",
-      "As your flow leaves your body, Hailaflo’s moisture-wicking top layer immediately pulls the fluid down and locks it into the absorbent core.": "Sobald Ihre Flüssigkeit Ihren Körper verlässt, zieht die feuchtigkeitsableitende Oberschicht von Hailaflo die Flüssigkeit sofort nach unten und schließt sie im absorbierenden Kern ein.",
+      "Answers about fit, materials, care, and everyday use.": "Antworten zu Passform, Materialien, Pflege und Alltag.",
       "At": "Bei",
       "Available colors:": "Verfügbare Farben:",
       "Available now": "Jetzt verfügbar",
@@ -1186,7 +1066,7 @@ document.addEventListener('DOMContentLoaded', function () {
       "Bleach": "Bleichen",
       "Blush": "Erröten",
       "Boxer Shorts in Black": "Boxershorts in Schwarz",
-      "Boxer Shorts provide fuller cut support and dependable absorbency for heavier-flow moments and longer wear windows.": "Boxershorts bieten eine umfassendere Passform und zuverlässige Saugfähigkeit für Momente mit stärkerer Durchblutung und längere Tragezeiten.",
+      "Boxer Shorts have a fuller cut with extra coverage.": "Die Boxershorts bieten einen weiteren Schnitt und mehr Bedeckung.",
       "Brand": "Marke",
       "Bring them home to wash": "Bringen Sie sie zum Waschen nach Hause",
       "Browse HailaFlo products": "Durchsuchen Sie HailaFlo-Produkte",
@@ -1194,11 +1074,9 @@ document.addEventListener('DOMContentLoaded', function () {
       "Building Your Care Routine": "Bauen Sie Ihre Pflegeroutine auf",
       "Burgundy": "Burgund",
       "By eliminating the damp environment where bacteria usually thrive, the underwear naturally stays clean, fresh, and completely odour-free for up to 8 to 12 hours.": "Durch die Eliminierung der feuchten Umgebung, in der sich normalerweise Bakterien vermehren, bleibt die Unterwäsche bis zu 8 bis 12 Stunden lang auf natürliche Weise sauber, frisch und völlig geruchsfrei.",
-      "By matching your unique flow to our 4-layer technology, you can experience a completely": "Durch die Abstimmung Ihres einzigartigen Flusses auf unsere 4-Schichten-Technologie können Sie ein vollkommenes Erlebnis erleben",
       "By placing an order, you confirm that you are at least the age of majority in your country, state, or province of residence. If you create an account on our store, you are responsible for maintaining the confidentiality of your login credentials.": "Indem Sie eine Bestellung aufgeben, bestätigen Sie, dass Sie in Ihrem Land, Bundesstaat oder der Provinz, in der Sie wohnen, mindestens volljährig sind. Wenn Sie ein Konto in unserem Shop erstellen, sind Sie für die Wahrung der Vertraulichkeit Ihrer Anmeldedaten verantwortlich.",
       "Can I wear HailaFlo for workouts and long days?": "Kann ich HailaFlo beim Training und an langen Tagen tragen?",
       "Can period underwear leak?": "Kann Periodenunterwäsche auslaufen?",
-      "Capacity in Millilitres": "Kapazität in Millilitern",
       "Care & Performance": "Sorgfalt & Leistung",
       "Care guide sections": "Abschnitte mit Pflegehinweisen",
       "Care instructions:": "Pflegehinweise:",
@@ -1212,8 +1090,7 @@ document.addEventListener('DOMContentLoaded', function () {
       "Chest (inches)": "Brust (Zoll)",
       "Choose Your Routine": "Wählen Sie Ihre Routine",
       "Choose from High Waist Period Briefs and Boxer Shorts, each available in Black and Grey.": "Wählen Sie aus Periodenslips und Boxershorts mit hoher Taille, jeweils erhältlich in Schwarz und Grau.",
-      "Choose protection for your flow, not just the day": "Wählen Sie Schutz für Ihren Fluss, nicht nur für den Tag",
-      "Choose the absorbency and fit that match your flow, then follow simple care steps to keep your HailaFlo underwear performing well.": "Wählen Sie die Saugfähigkeit und Passform, die zu Ihrem Durchfluss passen, und befolgen Sie dann einfache Pflegeschritte, damit Ihre HailaFlo-Unterwäsche weiterhin gut funktioniert.",
+      "Find a comfortable fit": "Eine bequeme Passform finden",
       "Clear": "Klar",
       "Close menu": "Menü schließen",
       "Colors": "Farben",
@@ -1235,7 +1112,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "Damaged or Defective Items:": "Beschädigte oder defekte Artikel:",
       "Data Portability": "Datenportabilität",
       "Delivery estimates and shipping options are shown by Amazon or TikTok Shop before you place your order there.": "Liefervoranschläge und Versandoptionen werden von Amazon oder TikTok Shop angezeigt, bevor Sie dort Ihre Bestellung aufgeben.",
-      "Depending on your flow intensity and the absorbency level you chose, your pair will last anywhere from": "Abhängig von Ihrer Durchflussintensität und der von Ihnen gewählten Saugfähigkeit hält Ihr Paar überall",
       "Depending on your location, you hold specific data rights regarding your personal information under the NDPA 2023 or EU GDPR. You have the right to:": "Abhängig von Ihrem Standort haben Sie bestimmte Datenrechte in Bezug auf Ihre personenbezogenen Daten gemäß NDPA 2023 oder EU-DSGVO. Sie haben das Recht:",
       "Description": "Beschreibung",
       "Designed around your day": "Entworfen rund um Ihren Tag",
@@ -1259,9 +1135,7 @@ document.addEventListener('DOMContentLoaded', function () {
       "Email: support@hailaflo.com": "E-Mail: support@hailaflo.com",
       "Erasure (\"Right to be Forgotten\")": "Löschung („Recht auf Vergessenwerden“)",
       "Essential Cookies:": "Wesentliche Cookies:",
-      "Even after hitting their maximum wash milestone, your Hailaflo underwear won't suddenly stop working. The built-in fabric tech will simply begin to very slowly decline in absorbency. When you eventually notice this change, you can seamlessly retire them to be used on your lighter flow days, for spotting, or as a backup to a menstrual cup.": "Auch nach Erreichen des maximalen Waschmeilensteins hört Ihre Hailaflo-Unterwäsche nicht plötzlich auf zu funktionieren. Die eingebaute Stofftechnologie wird ganz langsam an Saugfähigkeit verlieren. Wenn Sie diese Veränderung irgendwann bemerken, können Sie sie problemlos zurückziehen, um sie an Tagen mit geringerem Blutfluss, zur Schmierblutung oder als Ersatz für eine Menstruationstasse zu verwenden.",
       "Everyday comfort designed to move with your routine.": "Alltagskomfort, der sich Ihrer Routine anpasst.",
-      "Everyday flow, work, school, and regular daytime wear.": "Alltags-Flow, Arbeit, Schule und normale Tageskleidung.",
       "Everyday routine": "Alltag",
       "Exactly like putting on a pair of premium, high-quality everyday underwear.": "Genau so, als würde man ein Paar hochwertige Alltagsunterwäsche anziehen.",
       "Explore HailaFlo": "Entdecken Sie HailaFlo",
@@ -1271,7 +1145,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "FAQs": "FAQs",
       "Fabric softener": "Weichspüler",
       "Fabric:": "Stoff:",
-      "Find Your Perfect Hailaflo Absorbency Level": "Finden Sie Ihren perfekten Hailaflo-Absorptionsgrad",
       "Find your everyday comfort": "Finden Sie Ihren Alltagskomfort",
       "First-period guide": "Leitfaden für die erste Stunde",
       "Fit:": "Fit:",
@@ -1290,8 +1163,8 @@ document.addEventListener('DOMContentLoaded', function () {
       "Go about your day": "Gehen Sie Ihrem Tag nach",
       "Governing Law": "Geltendes Recht",
       "Grey": "Grau",
-      "Gym Leggings are built with stretch recovery and absorbent support, helping you train confidently through every session.": "Gym-Leggings sind mit elastischem Rückstellsystem und saugfähiger Unterstützung ausgestattet und helfen Ihnen, bei jeder Trainingseinheit souverän zu trainieren.",
-      "Gym Shorts are optimized for airflow and stretch, with core absorbency support for confidence during active hours.": "Gym-Shorts sind für Luftzirkulation und Dehnbarkeit optimiert und unterstützen die Saugfähigkeit des Rumpfes für Selbstvertrauen während aktiver Stunden.",
+      "Gym Leggings stretch as you move and return to shape.": "Die Sportleggings dehnen sich bei Bewegung und kehren in ihre Form zurück.",
+      "Gym Shorts pair airflow with stretch for active wear.": "Die Sportshorts sind luftig und elastisch.",
       "Haila Flo is OEKO TEX Certified , What does the OEKO-TEX® Standard 100 certification mean?": "Haila Flo ist OEKO-TEX-zertifiziert. Was bedeutet die OEKO-TEX® Standard 100-Zertifizierung?",
       "HailaFlo": "HailaFlo",
       "HailaFlo Active, Postpartum, and other collections are coming soon.": "HailaFlo Active, Postpartum und andere Kollektionen sind bald erhältlich.",
@@ -1322,20 +1195,19 @@ document.addEventListener('DOMContentLoaded', function () {
       "Hailaflo products are designed for personal menstrual hygiene management. We do not provide medical advice. Hailaflo is not liable for any indirect, incidental, or consequential damages resulting from the misuse of our products or the inability to use our website.": "Hailaflo-Produkte sind für das persönliche Menstruationshygienemanagement konzipiert. Wir bieten keine medizinische Beratung an. Hailaflo haftet nicht für indirekte, zufällige oder Folgeschäden, die sich aus dem Missbrauch unserer Produkte oder der Unfähigkeit, unsere Website zu nutzen, ergeben.",
       "Hailaflo’s advanced": "Hailaflo ist fortgeschritten",
       "Hang your underwear to air dry completely. Avoid tumble dryers and direct radiator heat, as high heat can damage the waterproof leak-proof barrier.": "Hängen Sie Ihre Unterwäsche zum vollständigen Trocknen an der Luft auf. Vermeiden Sie Wäschetrockner und direkte Heizkörperhitze, da hohe Hitze die wasserdichte, auslaufsichere Barriere beschädigen kann.",
-      "Heavier days, longer outings, and overnight protection.": "Schwerere Tage, längere Ausflüge und Schutz über Nacht.",
-      "Heavy Plus": "Schweres Plus",
-      "Heavy days or overnight protection": "Schutz an schweren Tagen oder über Nacht",
       "Help and FAQ": "Hilfe und FAQ",
       "Help us understand how visitors interact with our site (e.g., which pages are visited most often) so we can optimize performance and fix bugs.": "Helfen Sie uns zu verstehen, wie Besucher mit unserer Website interagieren (z. B. welche Seiten am häufigsten besucht werden), damit wir die Leistung optimieren und Fehler beheben können.",
-      "Hide Filters": "Filter ausblenden",
       "High Waist Period Briefs in Black": "Perioden-Slip mit hoher Taille in Schwarz",
-      "High-capacity absorbent core supports longer intervals between changes.": "Der saugfähige Kern mit hoher Kapazität unterstützt längere Wechselintervalle.",
-      "High-capacity gusset offers extended absorbency for all-day and overnight use.": "Der Zwickel mit hoher Kapazität bietet eine längere Saugfähigkeit für den ganztägigen und übernächtlichen Gebrauch.",
+      "The layered gusset sits close to the body.": "Der mehrlagige Zwickel liegt nah am Körper an.",
+      "A layered gusset sits close to the body.": "Ein mehrlagiger Zwickel liegt nah am Körper an.",
+      "When to change:": "Wann wechseln:",
+      "If you notice moisture, change into a fresh pair.": "Wenn du Feuchtigkeit bemerkst, wechsle zu einem frischen Paar.",
+      "Rinse in cold water first, machine wash on a gentle cycle, and air dry. Avoid fabric softeners and high heat.": "Zuerst kalt ausspülen, im Schonwaschgang waschen und an der Luft trocknen. Verzichte auf Weichspüler und hohe Hitze.",
+      "The gusset sits close to the body.": "Der Zwickel liegt nah am Körper an.",
       "High-coverage cut supports comfort throughout longer rest periods.": "Der hochdeckende Schnitt unterstützt den Komfort auch bei längeren Ruhephasen.",
       "High-performance leggings built for movement and secure protection.": "Hochleistungs-Leggings für Bewegungsfreiheit und sicheren Schutz.",
       "How Hailaflo Uses Cookies": "Wie Hailaflo Cookies verwendet",
       "How Many Pairs of Period Underwear Do I Need?": "Wie viele Paar Periodenunterwäsche benötige ich?",
-      "How do I choose the right absorbency level?": "Wie wähle ich die richtige Saugfähigkeit?",
       "How do I find the perfect fit?": "Wie finde ich die perfekte Passform?",
       "How do I wash and care for Hailaflo period underwear?": "Wie wasche und pflege ich die Periodenunterwäsche von Hailaflo?",
       "How long does shipping usually take?": "Wie lange dauert der Versand normalerweise?",
@@ -1345,7 +1217,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "However, many women who switch to Hailaflo report that their periods": "Allerdings berichten viele Frauen, die auf Hailaflo umsteigen, dass ihre Periode ausbleibt",
       "Hygiene Policy, Shipping, & Returns": "Hygienerichtlinien, Versand und Rückgabe",
       "Identity and Contact Data:": "Identitäts- und Kontaktdaten:",
-      "If a pair begins leaking sooner than expected, check the fit, review whether your flow has changed, and make sure fabric softener has not coated the absorbent fibers.": "Wenn ein Paar früher als erwartet zu lecken beginnt, überprüfen Sie den Sitz, prüfen Sie, ob sich Ihr Durchfluss verändert hat, und stellen Sie sicher, dass sich die saugfähigen Fasern nicht mit Weichspüler überzogen haben.",
       "If the surface starts to feel damp or the gusset feels full, change into a fresh pair.": "Wenn sich die Oberfläche feucht anfühlt oder sich der Zwickel voll anfühlt, ziehen Sie ein neues Paar an.",
       "If you are between sizes, use your hip measurement and preferred fit as your guide.": "Wenn Sie zwischen zwei Größen liegen, orientieren Sie sich an Ihrem Hüftumfang und Ihrer bevorzugten Passform.",
       "If you are making the switch to": "Wenn Sie auf wechseln",
@@ -1353,12 +1224,10 @@ document.addEventListener('DOMContentLoaded', function () {
       "If you own a smaller collection (3–4 pairs) and wash and wear them multiple times during a single period week, they will still reliably last you up to 3 years.": "Wenn Sie eine kleinere Kollektion besitzen (3–4 Paare) und diese mehrmals während einer Periodewoche waschen und tragen, halten sie Ihnen dennoch zuverlässig bis zu 3 Jahre.",
       "If you purchase Hailaflo garments via": "Wenn Sie Hailaflo-Kleidung über kaufen",
       "If you purchase Hailaflo products through third-party platforms (such as TikTok Shop), your transaction is additionally subject to that platform's terms of service and processing rules.": "Wenn Sie Hailaflo-Produkte über Plattformen Dritter (z. B. TikTok Shop) kaufen, unterliegt Ihre Transaktion zusätzlich den Nutzungsbedingungen und Verarbeitungsregeln dieser Plattform.",
-      "If you start to feel moisture on the top layer, it is simply a sign that the core is completely full and it is time to change into a fresh pair.": "Wenn Sie anfangen, Feuchtigkeit auf der obersten Schicht zu spüren, ist das einfach ein Zeichen dafür, dass der Kern vollständig gefüllt ist und es Zeit ist, ein frisches Paar anzuziehen.",
       "If your item arrives damaged, defective, or incorrect, please": "Wenn Ihr Artikel beschädigt, defekt oder falsch ankommt, wenden Sie sich bitte an uns",
       "If your underwear doesn't fit snugly against your body, the moisture-wicking layer cannot pull the fluid away efficiently.": "Wenn Ihre Unterwäsche nicht eng am Körper anliegt, kann die feuchtigkeitsableitende Schicht die Flüssigkeit nicht effizient ableiten.",
       "Instagram": "Instagram",
       "Instant Absorption:": "Sofortige Absorption:",
-      "Instead of relying on synthetic chemical treatments for waterproofing or stain resistance, we engineered our leak-proof barriers and absorbent cores using the physical weave and capillary action of the fabrics themselves. When you wear Hailaflo, you can be entirely confident that you are keeping toxic chemicals away from your body's most sensitive skin": "Anstatt uns auf synthetische chemische Behandlungen für Wasserdichtigkeit oder Fleckenbeständigkeit zu verlassen, haben wir unsere auslaufsicheren Barrieren und absorbierenden Kerne mithilfe der physikalischen Webart und Kapillarwirkung der Stoffe selbst entwickelt. Wenn Sie Hailaflo tragen, können Sie absolut sicher sein, dass giftige Chemikalien von der empfindlichsten Haut Ihres Körpers ferngehalten werden",
       "International Distribution & Warehouse Partners:": "Internationale Vertriebs- und Lagerpartner:",
       "Ironing the gusset": "Den Zwickel bügeln",
       "Join our newsletter": "Abonnieren Sie unseren Newsletter",
@@ -1371,8 +1240,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "Leg openings should feel snug but should not leave painful marks.": "Die Beinöffnungen sollten eng anliegen, aber keine schmerzhaften Spuren hinterlassen.",
       "Legal": "Legal",
       "Length:": "Länge:",
-      "Light Flow": "Lichtfluss",
-      "Light days, spotting, or backup": "Leichte Tage, Spotting oder Backup",
       "Lightweight mobility for training, errands, and recovery.": "Leichte Mobilität für Training, Besorgungen und Erholung.",
       "Limitation of Liability": "Haftungsbeschränkung",
       "Logistics and Delivery Partners:": "Logistik- und Lieferpartner:",
@@ -1400,25 +1267,22 @@ document.addEventListener('DOMContentLoaded', function () {
       "Moisture-Wicking Top Layer:": "Feuchtigkeitsableitende Oberschicht:",
       "More answers": "Weitere Antworten",
       "More from HailaFlo": "Mehr von HailaFlo",
-      "Multi-layer absorbent core keeps you dry and confident, day or night.": "Der mehrschichtige absorbierende Kern hält Sie Tag und Nacht trocken und sicher.",
       "Name": "Name",
       "Necessary for the website to function properly. They allow you to add items to your shopping cart, securely log into your account, and complete your checkout.": "Notwendig, damit die Website ordnungsgemäß funktioniert. Sie ermöglichen es Ihnen, Artikel in Ihren Warenkorb zu legen, sich sicher in Ihr Konto einzuloggen und den Kaufvorgang abzuschließen.",
       "Need product or sizing guidance? Send us a message. For payment, delivery, returns, or an existing order, contact the Amazon or TikTok Shop support team shown in your order.": "Benötigen Sie Produkt- oder Größenberatung? Senden Sie uns eine Nachricht. Für Zahlungen, Lieferungen, Rücksendungen oder eine bestehende Bestellung wenden Sie sich an das in Ihrer Bestellung angegebene Support-Team von Amazon oder TikTok Shop.",
       "Nigeria Data Protection Act (NDPA) 2023": "Nigeria Data Protection Act (NDPA) 2023",
       "No pad wrappers to carry or dispose of at school.": "Keine Blockverpackungen, die in der Schule getragen oder entsorgt werden müssen.",
-      "No questions match your search. Try another keyword, such as size, absorbency, or washing.": "Zu Ihrer Suche passen keine Fragen. Versuchen Sie es mit einem anderen Schlüsselwort, z. B. Größe, Saugfähigkeit oder Waschbarkeit.",
+      "No questions match your search. Try another keyword, such as size, fit, or washing.": "Keine passenden Fragen gefunden. Versuche es mit Größe, Passform oder Waschen.",
       "No, Hailaflo period underwear does not feel wet while you are wearing it.": "Nein, die Periodenunterwäsche von Hailaflo fühlt sich beim Tragen nicht nass an.",
       "No, Hailaflo period underwear is free from detectable PFAS (per- and polyfluoroalkyl substances).": "Nein, die Periodenunterwäsche von Hailaflo ist frei von nachweisbaren PFAS (Per- und Polyfluoralkylsubstanzen).",
       "No, Hailaflo period underwear will not smell while you are wearing it.": "Nein, die Periodenunterwäsche von Hailaflo riecht beim Tragen nicht.",
       "No, wearing period underwear cannot change your menstrual cycle or make your flow lighter.": "Nein, das Tragen von Periodenunterwäsche kann Ihren Menstruationszyklus nicht verändern oder Ihre Menstruation erleichtern.",
-      "Normal, everyday flow": "Normaler, alltäglicher Fluss",
       "Note: We do not directly store your credit card or bank account details; all payments are securely processed by authorized third-party payment gateways (e.g., Paystack, Flutterwave, or Shopify Payments).": "Hinweis: Wir speichern Ihre Kreditkarten- oder Bankkontodaten nicht direkt; Alle Zahlungen werden sicher über autorisierte Zahlungsgateways von Drittanbietern verarbeitet (z. B. Paystack, Flutterwave oder Shopify Payments).",
       "OEKO-TEX® Standard 100": "OEKO-TEX® Standard 100",
       "OEKO-TEX® Standard 100 certification": "OEKO-TEX® Standard 100-Zertifizierung",
       "OEKO-TEX® certified": "OEKO-TEX® zertifiziert",
       "Odor & moisture control": "Geruchs- und Feuchtigkeitskontrolle",
       "On heavier days, or if the pair feels damp or full, change in a private place and store the used pair in the wet bag.": "An schwereren Tagen oder wenn sich das Paar feucht oder voll anfühlt, ziehen Sie es an einem privaten Ort um und bewahren Sie das gebrauchte Paar im Nassbeutel auf.",
-      "Once the fluid passes through this top layer, it is locked tightly inside the absorbent core beneath it. Because the surface dries almost immediately, you won’t experience that cold, damp, or sticky sensation often associated with traditional disposable sanitary pads.": "Sobald die Flüssigkeit diese obere Schicht passiert, wird sie fest im darunter liegenden absorbierenden Kern eingeschlossen. Da die Oberfläche fast sofort trocknet, verspüren Sie nicht das Kälte-, Feuchtigkeits- oder Klebrigkeitsgefühl, das oft bei herkömmlichen Einweg-Damenbinden auftritt.",
       "Opened or Tried-On Items:": "Geöffnete oder anprobierte Artikel:",
       "Organic cotton blend": "Bio-Baumwollmischung",
       "Our": "Unser",
@@ -1429,7 +1293,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "Overview": "Überblick",
       "Pack a small pouch so your teen has what they need if they want to change during the school day:": "Packen Sie einen kleinen Beutel ein, damit Ihr Teenager alles hat, was er braucht, wenn er sich während des Schultages umziehen möchte:",
       "Parent ;& Teen Guide": "Leitfaden für Eltern und Jugendliche",
-      "Pay attention to how they feel. Wear time depends on flow and absorbency, so check and change as needed.": "Achten Sie darauf, wie sie sich fühlen. Die Tragedauer hängt vom Durchfluss und der Saugfähigkeit ab. Überprüfen Sie sie daher und wechseln Sie sie bei Bedarf aus.",
       "Performance & Analytics Cookies:": "Leistungs- und Analyse-Cookies:",
       "Performance support engineered for active cycle days.": "Leistungsunterstützung speziell für Tage mit aktivem Zyklus.",
       "Period": "Zeitraum",
@@ -1451,12 +1314,11 @@ document.addEventListener('DOMContentLoaded', function () {
       "HAILA scrunchie": "HAILA-Haargummi",
       "Small recycle bag": "Kleiner Recyclingbeutel",
       "HAILA first period guidebook": "HAILA-Ratgeber zur ersten Periode",
-      "Period Activewear bridges lifestyle and performance with reliable absorbency and stretch-first comfort.": "Period Activewear verbindet Lifestyle und Leistung mit zuverlässiger Saugfähigkeit und Stretch-First-Komfort.",
+      "Period Activewear offers a stretchy fit for workouts and everyday movement.": "Die Periodensportkleidung bietet eine elastische Passform für Training und Alltag.",
       "Phone number": "Telefonnummer",
-      "Pick based on your heaviest flow day. Light is ideal for spotting, Regular for everyday use, and Heavy or Super Heavy for overnight or high-flow days.": "Wählen Sie basierend auf Ihrem Tag mit dem stärksten Blutfluss. „Light“ ist ideal zum Spotting, „Regular“ für den täglichen Gebrauch und „Heavy“ oder „Super Heavy“ für die Nacht oder an Tagen mit hohem Blutfluss.",
       "Platform Sales:": "Plattformverkäufe:",
       "Pop them in the washing machine on a cold, gentle cycle (30°C to 40°C). You can wash them with your normal laundry.": "Geben Sie sie im kalten Schonwaschgang (30 °C bis 40 °C) in die Waschmaschine. Sie können sie mit Ihrer normalen Wäsche waschen.",
-      "Postpartum Recovery Set provides soft structure, extended coverage, and absorbent peace of mind during early recovery.": "Das Postpartum Recovery Set bietet eine weiche Struktur, eine erweiterte Abdeckung und absorbierende Sicherheit während der frühen Genesung.",
+      "The Postpartum Recovery Set offers a soft fit and extended coverage during early recovery.": "Das Wochenbett-Set bietet eine weiche Passform und mehr Bedeckung in der ersten Zeit nach der Geburt.",
       "Premium Outer Fabric Layer:": "Hochwertige äußere Stoffschicht:",
       "Prevents blood and fluid from seeping through, protecting your clothes and bedsheets from stains.": "Verhindert das Durchsickern von Blut und Flüssigkeit und schützt Ihre Kleidung und Bettwäsche vor Flecken.",
       "Pricing & Availability:": "Preise und Verfügbarkeit:",
@@ -1473,15 +1335,12 @@ document.addEventListener('DOMContentLoaded', function () {
       "Purchases & Payment": "Einkäufe und Zahlung",
       "Purchases are completed through Amazon or TikTok Shop.": "Käufe werden über Amazon oder den TikTok Shop abgewickelt.",
       "Put them on in the morning": "Zieh sie morgens an",
-      "Quick answers about absorbency, fit, care, and shipping so you can shop HailaFlo with confidence.": "Schnelle Antworten zu Saugfähigkeit, Passform, Pflege und Versand, damit Sie HailaFlo beruhigt kaufen können.",
+      "Quick answers about fit, care, and shipping.": "Kurze Antworten zu Passform, Pflege und Versand.",
       "Quick-drying outer fabric keeps the short feeling light during movement.": "Das schnell trocknende Obermaterial sorgt dafür, dass sich die Shorts bei Bewegung leicht anfühlen.",
       "Quick-rinse fabrics support clean transitions from water to dry wear.": "Schnell abwaschbare Stoffe unterstützen saubere Übergänge vom Wasser zum Trockenkleidungsstück.",
       "Rapidly pulls fluid away from your skin, ensuring you feel completely dry, fresh, and comfortable.": "Entzieht Ihrer Haut schnell Flüssigkeit und sorgt dafür, dass Sie sich vollkommen trocken, frisch und angenehm fühlen.",
       "Read guide": "Leitfaden lesen",
-      "Recommended Starter Set by Flow": "Empfohlenes Starterset von Flow",
       "Rectify or update": "Korrigieren oder aktualisieren",
-      "Regular Flow": "Regelmäßiger Fluss",
-      "Regular-Heavy Flow": "Normal-starker Fluss",
       "Relaxed fit with reliable leak protection and wider coverage.": "Entspannte Passform mit zuverlässigem Auslaufschutz und breiterer Abdeckung.",
       "Remember choices you make, such as your preferred language or region, to provide a more personalized shopping experience.": "Merken Sie sich die von Ihnen getroffenen Entscheidungen, beispielsweise Ihre bevorzugte Sprache oder Region, um ein persönlicheres Einkaufserlebnis zu ermöglichen.",
       "Remove HailaFlo Active filter": "Entfernen Sie den HailaFlo Active-Filter",
@@ -1491,19 +1350,17 @@ document.addEventListener('DOMContentLoaded', function () {
       "Remove Period Underwear filter": "Entfernen Sie den Filter „Periodenunterwäsche“.",
       "Remove Postpartum filter": "Entfernen Sie den Postpartum-Filter",
       "Remove Regular filter": "Entfernen Sie den regulären Filter",
-      "Remove Super Heavy filter": "Entfernen Sie den Super Heavy-Filter",
       "Reshape the garment and hang or lay it flat in a ventilated place. Make sure it is completely dry before storing.": "Formen Sie das Kleidungsstück um und hängen oder legen Sie es flach an einen belüfteten Ort. Stellen Sie sicher, dass es vollständig trocken ist, bevor Sie es lagern.",
       "Returns & Exchanges Policy": "Rückgabe- und Umtauschrichtlinien",
       "Returns and size exchanges are handled by the marketplace where you placed your order. Review the Amazon or TikTok Shop policy shown on the product listing before purchasing.": "Rücksendungen und Größenumtausch werden über den Marktplatz abgewickelt, auf dem Sie Ihre Bestellung aufgegeben haben. Lesen Sie vor dem Kauf die in der Produktliste aufgeführten Amazon- oder TikTok-Shop-Richtlinien.",
       "Reusable & sustainable": "Wiederverwendbar und nachhaltig",
       "Reusable Period Care": "Wiederverwendbare Periodenpflege",
       "Rinse cold": "Kalt ausspülen",
-      "Rinse in cold water first, machine wash on a gentle cycle, and air dry. Avoid fabric softeners and high heat to protect absorbency performance.": "Zuerst in kaltem Wasser abspülen, im Schonwaschgang in der Maschine waschen und an der Luft trocknen. Vermeiden Sie Weichspüler und hohe Hitze, um die Saugfähigkeit zu schützen.",
       "Rinse under cold tap water until it runs clear, then follow the garment's care instructions.": "Unter kaltem Leitungswasser abspülen, bis es klar ist, und dann die Pflegehinweise des Kleidungsstücks befolgen.",
       "Sage": "Salbei",
       "Search": "Suchen",
       "Search FAQ questions": "Suchen Sie nach FAQ-Fragen",
-      "Search questions, e.g. absorbency, size, washing...": "Suchfragen, z.B. Saugfähigkeit, Größe, Waschen...",
+      "Search questions, e.g. size, fit, washing...": "Fragen suchen, z. B. Größe, Passform, Waschen…",
       "Secure fit:": "Sicherer Sitz:",
       "Send": "Schicken",
       "Send you order updates, tracking information, and customer support communications.": "Senden Sie Ihnen Bestellaktualisierungen, Tracking-Informationen und Kundensupport-Mitteilungen.",
@@ -1529,7 +1386,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "Soft, stretchy comfort for everyday wear with reliable leak protection.": "Weicher, dehnbarer Tragekomfort für den Alltag mit zuverlässigem Auslaufschutz.",
       "Soft-touch waistband and seams are designed to feel gentle on sensitive skin.": "Der Soft-Touch-Bund und die Nähte sind so konzipiert, dass sie sich sanft auf empfindlicher Haut anfühlen.",
       "Sort products": "Produkte sortieren",
-      "Spotting, discharge, lighter cycle days, or backup protection.": "Spotting-, Entladungs-, Tage mit leichterem Zyklus oder Backup-Schutz.",
       "Standard": "Standard",
       "Step 1: Rinse.": "Schritt 1: Spülen.",
       "Step 2: Wash.": "Schritt 2: Waschen.",
@@ -1538,15 +1394,14 @@ document.addEventListener('DOMContentLoaded', function () {
       "Still deciding what works for you?": "Überlegen Sie immer noch, was für Sie funktioniert?",
       "Store with care": "Vorsichtig aufbewahren",
       "Streamlined silhouette offers active support with minimal bulk.": "Die stromlinienförmige Silhouette bietet aktiven Halt bei minimalem Volumen.",
-      "Stretchy Briefs combine breathable fabric and absorbent layers for a smooth, secure fit from morning to night.": "Dehnbare Slips kombinieren atmungsaktives Material und saugfähige Schichten für einen glatten, sicheren Sitz von morgens bis abends.",
+      "Stretchy Briefs combine breathable fabric with a smooth, secure fit.": "Dehnbare Slips verbinden atmungsaktiven Stoff mit einem glatten, sicheren Sitz.",
       "Support": "Unterstützung",
       "Supporting your child through their first period is a big milestone. With preparation and a plan, you can help them feel more confident and ready for the day.": "Die Unterstützung Ihres Kindes während seiner ersten Periode ist ein großer Meilenstein. Mit Vorbereitung und einem Plan können Sie ihnen helfen, sich selbstbewusster und bereit für den Tag zu fühlen.",
       "Supportive inner layer helps keep protection centered while you train.": "Die stützende Innenschicht sorgt dafür, dass der Schutz während des Trainings zentriert bleibt.",
       "Swap if needed": "Bei Bedarf austauschen",
-      "Sweat-managing and absorbent layers work together for dry, focused training.": "Schweißregulierende und absorbierende Schichten sorgen gemeinsam für ein trockenes, konzentriertes Training.",
-      "Swimwear combines secure fit construction with absorbent protection designed for confidence in and around water.": "Badebekleidung kombiniert eine sichere Passform mit absorbierendem Schutz und sorgt für Sicherheit im und am Wasser.",
+      "The fabric helps wick sweat during workouts.": "Das Material leitet beim Training Schweiß ab.",
+      "Swimwear is designed for a secure fit in and around water.": "Die Badebekleidung sitzt im und am Wasser sicher.",
       "Switch to Hailaflo for reliable,": "Wechseln Sie zu Hailaflo für zuverlässige,",
-      "Tampon Equivalent": "Tampon-Äquivalent",
       "Targeting & Advertising Cookies:": "Targeting- und Werbe-Cookies:",
       "Technical and Usage Data:": "Technische Daten und Nutzungsdaten:",
       "Terms for using the Hailaflo website and information about cookies.": "Bedingungen für die Nutzung der Hailaflo-Website und Informationen zu Cookies.",
@@ -1567,10 +1422,8 @@ document.addEventListener('DOMContentLoaded', function () {
       "The waistband should sit securely without digging in.": "Der Bund sollte fest sitzen, ohne einzuschneiden.",
       "These Terms of Service are governed by and construed in accordance with the laws of": "Diese Nutzungsbedingungen unterliegen den Gesetzen von und werden in Übereinstimmung mit diesen ausgelegt",
       "These Terms of Service govern your use of our website and the purchase of any Hailaflo products. By accessing our site or placing an order, you agree to be bound by these terms.": "Diese Nutzungsbedingungen regeln Ihre Nutzung unserer Website und den Kauf von Hailaflo-Produkten. Indem Sie auf unsere Website zugreifen oder eine Bestellung aufgeben, erklären Sie sich mit diesen Bedingungen einverstanden.",
-      "They have reached full capacity:": "Sie haben ihre volle Kapazität erreicht:",
       "They will feel snugly secure around your waist and leg openings. This snug fit is exactly what ensures": "Sie liegen bequem und sicher an Ihren Taillen- und Beinöffnungen an. Genau dieser gute Sitz sorgt dafür",
       "Third-Party Cookies": "Cookies von Drittanbietern",
-      "This period underwear brief is designed for comfort, leak protection, and all-day confidence. Made with a breathable absorbent core to ensure comfort and durability.": "Dieser Periodenunterwäsche-Slip ist auf Komfort, Auslaufschutz und ganztägiges Selbstvertrauen ausgelegt. Hergestellt mit einem atmungsaktiven, saugfähigen Kern, um Komfort und Haltbarkeit zu gewährleisten.",
       "This period underwear brief is made by": "Dieser Periodenunterwäsche-Slip wird hergestellt von",
       "This policy is written in strict compliance with the": "Diese Richtlinie wurde in strikter Übereinstimmung mit der verfasst",
       "TikTok": "TikTok",
@@ -1579,14 +1432,11 @@ document.addEventListener('DOMContentLoaded', function () {
       "To ensure your underwear never develops a post-wash, musty scent,": "Um sicherzustellen, dass Ihre Unterwäsche nach dem Waschen keinen muffigen Geruch entwickelt,",
       "To get the ultimate": "Um das Ultimative zu erreichen",
       "To guarantee": "Zu garantieren",
-      "To prevent leaks, it is essential to choose the right fit and the correct absorbency level for your menstrual cycle. We offer a range of styles designed for everything from light spotting to a": "Um Auslaufen zu vermeiden, wähle die passende Passform und Saugstärke für deinen Zyklus. Unsere Modelle reichen von leichten Schmierblutungen bis hin zu",
       "To respect your privacy, all Hailaflo orders are delivered in plain, unbranded packaging.": "Um Ihre Privatsphäre zu respektieren, werden alle Hailaflo-Bestellungen in einer schlichten Verpackung ohne Markenzeichen geliefert.",
       "Toxin-Free Comfort:": "Giftfreier Komfort:",
       "Transaction and Financial Data:": "Transaktions- und Finanzdaten:",
-      "Traps and locks in liquid using advanced capillary action to handle everything from light spotting to a": "Bindet Flüssigkeit mithilfe der Kapillarwirkung und hält sie sicher zurück – von leichten Schmierblutungen bis hin zu",
       "Trusted local and international courier services to ensure your orders arrive safely at your doorstep.": "Zuverlässige lokale und internationale Kurierdienste sorgen dafür, dass Ihre Bestellungen sicher vor Ihrer Haustür ankommen.",
       "Tumble drying": "Trocknergeeignet",
-      "Ultra-heavy days and maximum security": "Ultraschwere Tage und maximale Sicherheit",
       "Unlike conventional disposable pads that feature plastic backings that trap heat, sweat, and moisture, Hailaflo is crafted from": "Im Gegensatz zu herkömmlichen Einweg-Einlagen, die über eine Kunststoffrückseite verfügen, die Wärme, Schweiß und Feuchtigkeit einfängt, ist Hailaflo aus Material gefertigt",
       "Unopened & Sealed Items:": "Ungeöffnete und versiegelte Artikel:",
       "Used to deliver relevant advertisements to you on other platforms (like Instagram, Facebook, or TikTok) based on your browsing habits on our store.": "Wird verwendet, um Ihnen relevante Werbung auf anderen Plattformen (wie Instagram, Facebook oder TikTok) basierend auf Ihren Surfgewohnheiten in unserem Shop anzuzeigen.",
@@ -1641,13 +1491,10 @@ document.addEventListener('DOMContentLoaded', function () {
       "You wash and dry your pairs quickly during the week so you can reuse them before your cycle ends.": "Sie waschen und trocknen Ihre Paare unter der Woche schnell, damit Sie sie vor dem Ende Ihres Zyklus wiederverwenden können.",
       "You wear": "Du trägst",
       "Your IP address, browser type, device information, and details about how you browse and interact with our online storefront.": "Ihre IP-Adresse, Browsertyp, Geräteinformationen und Details darüber, wie Sie in unserem Online-Shop surfen und mit ihm interagieren.",
-      "Your flow can change throughout your cycle. Match each pair to when and how you plan to wear it, and keep a higher-absorbency option available for heavier hours or overnight use.": "Ihr Fluss kann sich im Laufe Ihres Zyklus ändern. Stimmen Sie jedes Paar darauf ab, wann und wie Sie es tragen möchten, und halten Sie eine Option mit höherer Saugfähigkeit für längere Stunden oder den Einsatz über Nacht bereit.",
       "Your full name, delivery address, billing address, email address, and phone number.": "Ihr vollständiger Name, Lieferadresse, Rechnungsadresse, E-Mail-Adresse und Telefonnummer.",
       "Your period is regulated entirely by your internal hormones, your genetics, and your reproductive health. No external menstrual product—whether it is a disposable pad, a tampon, a menstrual cup, or": "Ihre Periode wird vollständig von Ihren inneren Hormonen, Ihrer Genetik und Ihrer reproduktiven Gesundheit reguliert. Kein externes Menstruationsprodukt – sei es eine Einwegbinde, ein Tampon, eine Menstruationstasse o.ä",
       "[Insert Your Country/State, e.g., the United Kingdom]": "[Geben Sie Ihr Land/Ihren Staat ein, z. B. das Vereinigte Königreich]",
       "a copy of the personal data we hold about you.": "eine Kopie der personenbezogenen Daten, die wir über Sie gespeichert haben.",
-      "absorb your flow directly, giving you complete peace of mind and sustainable comfort all day long.": "den Menstruationsfluss direkt auf und bieten dir den ganzen Tag Sicherheit und nachhaltigen Komfort.",
-      "across a typical 5-day cycle, we recommend a balanced mix of absorbencies:": "Über einen typischen 5-Tage-Zyklus hinweg empfehlen wir eine ausgewogene Mischung von Absorptionsmitteln:",
       "actively prevents odour from developing:": "verhindert aktiv die Entstehung von Gerüchen:",
       "advanced 4-layer technology": "fortschrittliche 4-Lagen-Technologie",
       "alongside a menstrual cup or tampon.": "neben einer Menstruationstasse oder einem Tampon.",
@@ -1662,7 +1509,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "eco-friendly period": "umweltfreundliche Zeit",
       "feel": "fühlen",
       "filter arrow": "Filterpfeil",
-      "heavy flow": "starken Menstruationsblutungen",
       "immediately. We will arrange a replacement or refund right away.": "sofort. Wir werden umgehend einen Ersatz oder eine Rückerstattung veranlassen.",
       "inaccurate or incomplete personal data.": "unrichtige oder unvollständige personenbezogene Daten.",
       "is exciting, but it is completely normal to feel a little nervous or skeptical before your first day. To give you total peace of mind, here is exactly what your first day with Hailaflo will look and feel like.": "ist aufregend, aber es ist völlig normal, vor dem ersten Tag etwas nervös oder skeptisch zu sein. Um Ihnen völlige Sicherheit zu geben, erfahren Sie hier genau, wie Ihr erster Tag mit Hailaflo aussehen und sich anfühlen wird.",
@@ -1688,18 +1534,10 @@ document.addEventListener('DOMContentLoaded', function () {
       "to you as quickly as possible!": "so schnell wie möglich bei Ihnen!",
       "toxin-free menstrual products": "Toxinfreie Menstruationsprodukte",
       "underwear removes that chemical irritation completely.": "Unterwäsche beseitigt diese chemische Reizung vollständig.",
-      "use fabric softener, bleach, or stain removers. These can coat the fibers and destroy the built-in absorbent core.": "Verwenden Sie Weichspüler, Bleichmittel oder Fleckentferner. Diese können die Fasern umhüllen und den eingebauten Saugkern zerstören.",
       "uses an instant-dry moisture-wicking top layer. Because it pulls fluid away from your skin immediately, you don't feel the blood pooling, creating the sensation of a lighter, cleaner cycle.": "verwendet eine sofort trocknende, feuchtigkeitsableitende Oberschicht. Da die Flüssigkeit sofort von der Haut weggezogen wird, spüren Sie nicht, wie sich das Blut ansammelt, wodurch das Gefühl eines leichteren, saubereren Zyklus entsteht.",
       "with total confidence, knowing they are completely safe for your body.": "mit vollem Vertrauen und dem Wissen, dass sie für Ihren Körper völlig sicher sind.",
       "without doing laundry every single day.": "ohne jeden Tag Wäsche zu waschen.",
-      "~12 regular pads": "~12 normale Pads",
-      "~2 regular Pads": "~2 normale Pads",
-      "~4 regular Pads": "~4 normale Pads",
-      "~8 regular pads": "~8 normale Pads",
       "© 2026 HailaFlo. All rights reserved.": "© 2026 HailaFlo. Alle Rechte vorbehalten.",
-      "– For complete, worry-free overnight protection and ultra-heavy days.": "– Für umfassenden, sorgenfreien Schutz über Nacht und an extrem anstrengenden Tagen.",
-      "– For your light to moderate days at the start and end of your cycle.": "– Für Ihre leichten bis mittelschweren Tage zu Beginn und am Ende Ihres Zyklus.",
-      "– For your peak daytime flow and reliable work/school wear.": "– Für Ihren besten Tagesfluss und zuverlässige Arbeits-/Schulkleidung.",
       "—from the moisture-wicking top layer down to the threads and elastics—is certified free from dangerous levels of toxins, PFAS, heavy metals, and formaldehyde. You can wear our": "– von der feuchtigkeitsableitenden Oberschicht bis hin zu den Fäden und Gummibändern – ist zertifiziert frei von gefährlichen Mengen an Giftstoffen, PFAS, Schwermetallen und Formaldehyd. Sie können unsere tragen",
       "—has the ability to influence your actual internal uterine lining shedding.": "– hat die Fähigkeit, die tatsächliche Ablösung der inneren Gebärmutterschleimhaut zu beeinflussen.",
       "—is made from a high-performance fabric that pulls liquid away from your skin instantly.": "– besteht aus einem Hochleistungsgewebe, das Flüssigkeit sofort von Ihrer Haut wegzieht.",
@@ -1710,20 +1548,14 @@ document.addEventListener('DOMContentLoaded', function () {
       "🍬 A comforting snack, if school rules allow.": "🍬 Ein beruhigender Snack, wenn die Schulregeln es zulassen.",
       "🎒 School Bag Essentials": "🎒 Schultaschen-Essentials",
       "👩‍🏫 Simple Instructions for Your Teen": "👩‍🏫 Einfache Anleitung für Ihren Teenager",
-      "🗓️ Starting Their First Collection": "🗓️ Starten ihrer ersten Kollektion",
       "🛍️ A small waterproof wet bag for a used pair until they get home.": "🛍️ Eine kleine wasserdichte Nasstasche für ein gebrauchtes Paar, bis es nach Hause kommt.",
       "🧴 Travel wipes for extra freshness; dispose of wipes in a bin, not the toilet.": "🧴 Reisetücher für zusätzliche Frische; Entsorgen Sie die Tücher in einem Mülleimer und nicht in der Toilette.",
-      "🩲 1 Heavy Plus pair for overnight use or heavier flow.": "🩲 1 Paar Heavy Plus für den Einsatz über Nacht oder stärkeren Durchfluss.",
-      "🩲 2 Regular Flow pairs for lighter days or the days leading up to a period.": "🩲 2 Regular Flow-Paare für leichtere Tage oder die Tage vor einer Periode.",
-      "🩲 2 Regular-Heavy Flow pairs for longer school days.": "🩲 2 Regular-Heavy Flow-Paare für längere Schultage.",
       "🩸": "🩸",
       "🩸🩸": "🩸🩸",
       "🩸🩸🩸": "🩸🩸🩸",
-      "🩺 A fresh pair of Hailaflo underwear in an absorbency that suits their flow.": "🩺 Ein frisches Paar Hailaflo-Unterwäsche in einer Saugfähigkeit, die zu ihrem Flow passt.",
     },
     fr: {
 
-      "! On average, our advanced 4-layer technology is built to maintain its maximum, high-performance absorbency for at least": "! En moyenne, notre technologie avancée à 4 couches est conçue pour maintenir sa capacité d'absorption maximale et haute performance pendant au moins",
       "(one for daytime and one for overnight protection), rinsing them after use and washing the entire set at the end of your cycle.": "(un pour la protection de jour et un pour la protection de nuit), en les rinçant après utilisation et en lavant l'ensemble à la fin de votre cycle.",
       ",": ",",
       ", a great starting point for a full menstrual cycle is": ", un excellent point de départ pour un cycle menstruel complet est",
@@ -1736,9 +1568,6 @@ document.addEventListener('DOMContentLoaded', function () {
       ", your order details are securely synchronized with our backend systems to facilitate fast processing and shipping.": ", les détails de votre commande sont synchronisés en toute sécurité avec nos systèmes backend pour faciliter un traitement et une expédition rapides.",
       ", your period underwear should fit snugly around your legs and waist without digging in. If the leg openings are too loose, gaps can cause leaks even if the underwear isn't full. We recommend checking our detailed size guide and measuring your hips to find your true match.": ", vos sous-vêtements menstruels doivent être bien ajustés autour de vos jambes et de votre taille sans s'enfoncer. Si les ouvertures pour les jambes sont trop lâches, les espaces peuvent provoquer des fuites même si les sous-vêtements ne sont pas pleins. Nous vous recommandons de consulter notre guide des tailles détaillé et de mesurer vos hanches pour trouver votre véritable correspondance.",
       ".": ".",
-      ". However, like any menstrual product, it can leak if it reaches full capacity or if it fits poorly.": ". Cependant, comme tout produit menstruel, il peut fuir s’il atteint sa pleine capacité ou s’il est mal ajusté.",
-      ". If you ever start to feel a slight sensation of moisture on the top layer, it is simply a sign that the core is at full capacity and it is time to swap to a fresh pair.": ". Si jamais vous commencez à ressentir une légère sensation d’humidité sur la couche supérieure, c’est simplement le signe que le noyau est à pleine capacité et qu’il est temps de passer à une nouvelle paire.",
-      ". Softeners leave a microscopic film on the fabric that clogs the fibers, trapping moisture and bacteria inside the absorbent core. Always allow them to air-dry completely before putting them away!": ". Les adoucissants laissent un film microscopique sur le tissu qui obstrue les fibres, emprisonnant l'humidité et les bactéries à l'intérieur du noyau absorbant. Laissez-les toujours sécher complètement à l’air libre avant de les ranger !",
       ". The very first layer—the": ". La toute première couche, la",
       "0% Plastic-Backed Stickiness:": "0 % d'adhésivité du support en plastique :",
       "01": "01",
@@ -1750,16 +1579,12 @@ document.addEventListener('DOMContentLoaded', function () {
       "1. The Full Switch (5 to 7 Pairs)": "1. Le Switch Complet (5 à 7 Paires)",
       "100% cotton": "100% coton",
       "100% sealed in its original product packaging": "100% scellé dans son emballage d'origine",
-      "10ml": "10 ml",
       "1–2 business days": "1 à 2 jours ouvrables",
       "2": "2",
       "2 pairs per day": "2 paires par jour",
       "2. How We Use Your Data": "2. Comment nous utilisons vos données",
       "2. The Part-Time Switch (3 to 4 Pairs)": "2. Le commutateur à temps partiel (3 à 4 paires)",
-      "20ml": "20 ml",
       "28-30": "28-30",
-      "2x Heavy Plus Pairs": "2x paires Heavy Plus",
-      "2x Regular Flow Pairs": "2x paires à flux régulier",
       "3": "3",
       "3. Data Sharing and Cross-Border Transfers (Germany Distribution)": "3. Partage de données et transferts transfrontaliers (distribution en Allemagne)",
       "3. The Backup / Starter Option (1 to 2 Pairs)": "3. L'option Backup/Starter (1 à 2 paires)",
@@ -1772,32 +1597,20 @@ document.addEventListener('DOMContentLoaded', function () {
       "35-36": "35-36",
       "36-38": "36-38",
       "38-40": "38-40",
-      "3x Regular-Heavy Flow Pairs": "3x paires à flux régulier-fort",
       "4": "4",
       "4-layer leak-proof technology": "Technologie anti-fuite à 4 couches",
       "4-layer technology": "Technologie à 4 couches",
       "4. Data Retention and Security": "4. Conservation et sécurité des données",
       "40-42": "40-42",
-      "40ml": "40 ml",
       "42-44": "42-44",
       "46-48": "46-48",
       "5 to 7 pairs": "5 à 7 paires",
       "5. Your Legal Rights (NDPA & GDPR)": "5. Vos droits légaux (NDPA et RGPD)",
       "50 to 100 washes": "50 à 100 lavages",
-      "60ml": "60 ml",
       "8 to 12 hours": "8 à 12 heures",
-      "A close-fitting gusset and suitable absorbency can help reduce leaks; no menstrual product can guarantee against leaks in every situation.": "Un gousset bien ajusté et un pouvoir absorbant approprié peuvent aider à réduire les fuites ; aucun produit menstruel ne peut garantir contre les fuites dans toutes les situations.",
-      "A five-pair starter collection can help cover a typical school week, depending on your teen's cycle and laundry routine:": "Une collection de démarrage de cinq paires peut aider à couvrir une semaine scolaire typique, en fonction du cycle et de la routine de lessive de votre adolescent :",
-      "A gentle wash protects the absorbent layers": "Un lavage doux protège les couches absorbantes",
-      "A slim multi-layer core absorbs quickly while staying flexible under clothing.": "Un noyau multicouche mince absorbe rapidement tout en restant flexible sous les vêtements.",
-      "A small rotation makes care easier. Most people begin with three to five pairs, with a mix of absorbencies for lighter days, heavier flow, and overnight wear.": "Une petite rotation facilite les soins. La plupart des gens commencent avec trois à cinq paires, avec un mélange de tissus absorbants pour les journées plus légères, les flux plus abondants et les vêtements de nuit.",
-      "Absorbency & fit": "Absorption et ajustement",
-      "Absorbency Level": "Niveau d'absorption",
-      "Absorbency:": "Capacité d'absorption :",
-      "Absorbency: Heavy": "Capacité d'absorption : lourde",
-      "Absorbency: Regular": "Capacité d'absorption : Régulière",
-      "Absorbent Core:": "Noyau absorbant :",
-      "Absorbs up to": "Absorbe jusqu'à",
+      "Wash gently and air dry": "Laver en cycle délicat et sécher à l’air libre",
+      "The slim, layered gusset stays flexible under clothing.": "Le gousset fin et multicouche reste souple sous les vêtements.",
+      "Fit": "Coupe",
       "Access": "Accéder",
       "Accuracy:": "Précision:",
       "Adaptive fit contours to movement for all-day wear comfort.": "L'ajustement adaptatif épouse les mouvements pour un confort de port tout au long de la journée.",
@@ -1810,8 +1623,7 @@ document.addEventListener('DOMContentLoaded', function () {
       "All-day support from commute to cooldown.": "Assistance toute la journée, du trajet jusqu'au temps de recharge.",
       "Amazon": "Amazone",
       "Analytical services like Google Analytics and social media advertising pixels (such as the TikTok Pixel) to optimize your browsing experience.": "Des services d'analyse comme Google Analytics et des pixels publicitaires sur les réseaux sociaux (comme le Pixel TikTok) pour optimiser votre expérience de navigation.",
-      "Answers about absorbency, fit, materials, care, and everyday use.": "Réponses sur l'absorption, l'ajustement, les matériaux, l'entretien et l'utilisation quotidienne.",
-      "As your flow leaves your body, Hailaflo’s moisture-wicking top layer immediately pulls the fluid down and locks it into the absorbent core.": "Lorsque votre flux quitte votre corps, la couche supérieure évacuant l’humidité de Hailaflo attire immédiatement le fluide vers le bas et le verrouille dans le noyau absorbant.",
+      "Answers about fit, materials, care, and everyday use.": "Réponses sur la coupe, les matières, l’entretien et l’usage quotidien.",
       "At": "À",
       "Available colors:": "Couleurs disponibles :",
       "Available now": "Disponible maintenant",
@@ -1826,7 +1638,7 @@ document.addEventListener('DOMContentLoaded', function () {
       "Bleach": "Eau de Javel",
       "Blush": "Rougir",
       "Boxer Shorts in Black": "Boxer en noir",
-      "Boxer Shorts provide fuller cut support and dependable absorbency for heavier-flow moments and longer wear windows.": "Les boxers offrent un soutien plus complet et une absorption fiable pour les moments de flux plus abondants et les fenêtres d'usure plus longues.",
+      "Boxer Shorts have a fuller cut with extra coverage.": "Les boxers offrent une coupe plus couvrante.",
       "Brand": "Marque",
       "Bring them home to wash": "Ramenez-les à la maison pour les laver",
       "Browse HailaFlo products": "Parcourir les produits HailaFlo",
@@ -1834,11 +1646,9 @@ document.addEventListener('DOMContentLoaded', function () {
       "Building Your Care Routine": "Construire votre routine de soins",
       "Burgundy": "Bourgogne",
       "By eliminating the damp environment where bacteria usually thrive, the underwear naturally stays clean, fresh, and completely odour-free for up to 8 to 12 hours.": "En éliminant l'environnement humide où les bactéries se développent habituellement, les sous-vêtements restent naturellement propres, frais et totalement sans odeur pendant 8 à 12 heures.",
-      "By matching your unique flow to our 4-layer technology, you can experience a completely": "En faisant correspondre votre flux unique à notre technologie à 4 couches, vous pouvez vivre une expérience complètement",
       "By placing an order, you confirm that you are at least the age of majority in your country, state, or province of residence. If you create an account on our store, you are responsible for maintaining the confidentiality of your login credentials.": "En passant une commande, vous confirmez que vous avez au moins l'âge de la majorité dans votre pays, état ou province de résidence. Si vous créez un compte sur notre boutique, vous êtes responsable du maintien de la confidentialité de vos identifiants de connexion.",
       "Can I wear HailaFlo for workouts and long days?": "Puis-je porter HailaFlo pour les entraînements et les longues journées ?",
       "Can period underwear leak?": "Les sous-vêtements menstruels peuvent-ils fuir ?",
-      "Capacity in Millilitres": "Capacité en millilitres",
       "Care & Performance": "Entretien et performances",
       "Care guide sections": "Sections du guide d'entretien",
       "Care instructions:": "Conseils d'entretien :",
@@ -1852,8 +1662,7 @@ document.addEventListener('DOMContentLoaded', function () {
       "Chest (inches)": "Poitrine (pouces)",
       "Choose Your Routine": "Choisissez votre routine",
       "Choose from High Waist Period Briefs and Boxer Shorts, each available in Black and Grey.": "Choisissez parmi des slips menstruels taille haute et des boxers, chacun disponible en noir et gris.",
-      "Choose protection for your flow, not just the day": "Choisissez une protection pour votre flux, pas seulement pour la journée",
-      "Choose the absorbency and fit that match your flow, then follow simple care steps to keep your HailaFlo underwear performing well.": "Choisissez le pouvoir absorbant et la coupe qui correspondent à votre flux, puis suivez des étapes d'entretien simples pour que vos sous-vêtements HailaFlo restent performants.",
+      "Find a comfortable fit": "Trouver une coupe confortable",
       "Clear": "Clair",
       "Close menu": "Fermer le menu",
       "Colors": "Couleurs",
@@ -1875,7 +1684,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "Damaged or Defective Items:": "Articles endommagés ou défectueux :",
       "Data Portability": "Portabilité des données",
       "Delivery estimates and shipping options are shown by Amazon or TikTok Shop before you place your order there.": "Les estimations de livraison et les options d'expédition sont affichées par Amazon ou TikTok Shop avant que vous n'y passiez votre commande.",
-      "Depending on your flow intensity and the absorbency level you chose, your pair will last anywhere from": "En fonction de l'intensité de votre flux et du niveau d'absorption que vous avez choisi, votre paire durera de",
       "Depending on your location, you hold specific data rights regarding your personal information under the NDPA 2023 or EU GDPR. You have the right to:": "En fonction de votre emplacement, vous disposez de droits spécifiques en matière de données concernant vos informations personnelles en vertu de la NDPA 2023 ou du RGPD de l'UE. Vous avez le droit de :",
       "Description": "Description",
       "Designed around your day": "Conçu autour de votre journée",
@@ -1899,9 +1707,7 @@ document.addEventListener('DOMContentLoaded', function () {
       "Email: support@hailaflo.com": "E-mail : support@hailaflo.com",
       "Erasure (\"Right to be Forgotten\")": "Effacement (« Droit à l’oubli »)",
       "Essential Cookies:": "Cookies essentiels :",
-      "Even after hitting their maximum wash milestone, your Hailaflo underwear won't suddenly stop working. The built-in fabric tech will simply begin to very slowly decline in absorbency. When you eventually notice this change, you can seamlessly retire them to be used on your lighter flow days, for spotting, or as a backup to a menstrual cup.": "Même après avoir atteint leur objectif de lavage maximum, vos sous-vêtements Hailaflo ne cesseront pas soudainement de fonctionner. La technologie du tissu intégrée commencera simplement à diminuer très lentement en termes d’absorption. Lorsque vous remarquerez finalement ce changement, vous pourrez facilement les retirer pour les utiliser lors de vos journées de flux plus légers, pour effectuer des repérages ou comme solution de secours pour une coupe menstruelle.",
       "Everyday comfort designed to move with your routine.": "Un confort quotidien conçu pour suivre votre routine.",
-      "Everyday flow, work, school, and regular daytime wear.": "Flux quotidien, travail, école et tenue régulière de jour.",
       "Everyday routine": "Routine quotidienne",
       "Exactly like putting on a pair of premium, high-quality everyday underwear.": "Exactement comme enfiler une paire de sous-vêtements de qualité supérieure au quotidien.",
       "Explore HailaFlo": "Explorez HailaFlo",
@@ -1911,7 +1717,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "FAQs": "FAQ",
       "Fabric softener": "Adoucissant",
       "Fabric:": "Tissu:",
-      "Find Your Perfect Hailaflo Absorbency Level": "Trouvez votre niveau d’absorption Hailaflo parfait",
       "Find your everyday comfort": "Trouvez votre confort au quotidien",
       "First-period guide": "Guide de première période",
       "Fit:": "Ajuster:",
@@ -1930,8 +1735,8 @@ document.addEventListener('DOMContentLoaded', function () {
       "Go about your day": "Continuez votre journée",
       "Governing Law": "Loi applicable",
       "Grey": "Gris",
-      "Gym Leggings are built with stretch recovery and absorbent support, helping you train confidently through every session.": "Les leggings de sport sont conçus avec une récupération extensible et un soutien absorbant, vous aidant à vous entraîner en toute confiance à chaque séance.",
-      "Gym Shorts are optimized for airflow and stretch, with core absorbency support for confidence during active hours.": "Les shorts de sport sont optimisés pour la circulation de l'air et l'étirement, avec un soutien absorbant pour la confiance pendant les heures actives.",
+      "Gym Leggings stretch as you move and return to shape.": "Le legging de sport s’étire avec vos mouvements et reprend sa forme.",
+      "Gym Shorts pair airflow with stretch for active wear.": "Le short de sport est respirant et extensible.",
       "Haila Flo is OEKO TEX Certified , What does the OEKO-TEX® Standard 100 certification mean?": "Haila Flo est certifiée OEKO TEX. Que signifie la certification OEKO-TEX® Standard 100 ?",
       "HailaFlo": "HailaFlo",
       "HailaFlo Active, Postpartum, and other collections are coming soon.": "HailaFlo Active, Postpartum et d'autres collections arriveront bientôt.",
@@ -1962,20 +1767,19 @@ document.addEventListener('DOMContentLoaded', function () {
       "Hailaflo products are designed for personal menstrual hygiene management. We do not provide medical advice. Hailaflo is not liable for any indirect, incidental, or consequential damages resulting from the misuse of our products or the inability to use our website.": "Les produits Hailaflo sont conçus pour la gestion de l'hygiène menstruelle personnelle. Nous ne fournissons pas de conseils médicaux. Hailaflo n'est pas responsable des dommages indirects, accessoires ou consécutifs résultant d'une mauvaise utilisation de nos produits ou de l'impossibilité d'utiliser notre site Web.",
       "Hailaflo’s advanced": "L’avancée d’Hailaflo",
       "Hang your underwear to air dry completely. Avoid tumble dryers and direct radiator heat, as high heat can damage the waterproof leak-proof barrier.": "Suspendez vos sous-vêtements pour qu'ils sèchent complètement à l'air. Évitez les sèche-linge et la chaleur directe du radiateur, car une chaleur élevée peut endommager la barrière étanche et étanche.",
-      "Heavier days, longer outings, and overnight protection.": "Des journées plus lourdes, des sorties plus longues et une protection de nuit.",
-      "Heavy Plus": "Lourd Plus",
-      "Heavy days or overnight protection": "Protection de jours lourds ou de nuit",
       "Help and FAQ": "Aide et FAQ",
       "Help us understand how visitors interact with our site (e.g., which pages are visited most often) so we can optimize performance and fix bugs.": "Aidez-nous à comprendre comment les visiteurs interagissent avec notre site (par exemple, quelles pages sont visitées le plus souvent) afin que nous puissions optimiser les performances et corriger les bugs.",
-      "Hide Filters": "Masquer les filtres",
       "High Waist Period Briefs in Black": "Culotte menstruelle taille haute en noir",
-      "High-capacity absorbent core supports longer intervals between changes.": "Le noyau absorbant haute capacité prend en charge des intervalles plus longs entre les changements.",
-      "High-capacity gusset offers extended absorbency for all-day and overnight use.": "Le gousset haute capacité offre une capacité d'absorption étendue pour une utilisation toute la journée et la nuit.",
+      "The layered gusset sits close to the body.": "Le gousset multicouche épouse le corps.",
+      "A layered gusset sits close to the body.": "Un gousset multicouche épouse le corps.",
+      "When to change:": "Quand se changer :",
+      "If you notice moisture, change into a fresh pair.": "Si vous sentez de l’humidité, enfilez une culotte propre.",
+      "Rinse in cold water first, machine wash on a gentle cycle, and air dry. Avoid fabric softeners and high heat.": "Rincez d’abord à l’eau froide, lavez en cycle délicat et séchez à l’air libre. Évitez les assouplissants et la chaleur élevée.",
+      "The gusset sits close to the body.": "Le gousset épouse le corps.",
       "High-coverage cut supports comfort throughout longer rest periods.": "La coupe à haute couverture favorise le confort pendant les périodes de repos plus longues.",
       "High-performance leggings built for movement and secure protection.": "Legging haute performance conçu pour le mouvement et une protection sécurisée.",
       "How Hailaflo Uses Cookies": "Comment Hailaflo utilise les cookies",
       "How Many Pairs of Period Underwear Do I Need?": "De combien de paires de sous-vêtements menstruels ai-je besoin ?",
-      "How do I choose the right absorbency level?": "Comment choisir le bon niveau d’absorption ?",
       "How do I find the perfect fit?": "Comment trouver la solution idéale ?",
       "How do I wash and care for Hailaflo period underwear?": "Comment laver et entretenir les sous-vêtements menstruels Hailaflo ?",
       "How long does shipping usually take?": "Combien de temps prend habituellement l'expédition ?",
@@ -1985,7 +1789,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "However, many women who switch to Hailaflo report that their periods": "Cependant, de nombreuses femmes qui passent à Hailaflo signalent que leurs règles",
       "Hygiene Policy, Shipping, & Returns": "Politique d'hygiène, expédition et retours",
       "Identity and Contact Data:": "Données d’identité et de contact :",
-      "If a pair begins leaking sooner than expected, check the fit, review whether your flow has changed, and make sure fabric softener has not coated the absorbent fibers.": "Si une paire commence à fuir plus tôt que prévu, vérifiez l'ajustement, vérifiez si votre débit a changé et assurez-vous que l'assouplissant n'a pas enduit les fibres absorbantes.",
       "If the surface starts to feel damp or the gusset feels full, change into a fresh pair.": "Si la surface commence à être humide ou si le gousset semble plein, changez-en une nouvelle paire.",
       "If you are between sizes, use your hip measurement and preferred fit as your guide.": "Si vous êtes entre deux tailles, utilisez votre tour de hanches et votre coupe préférée comme guide.",
       "If you are making the switch to": "Si vous passez à",
@@ -1993,12 +1796,10 @@ document.addEventListener('DOMContentLoaded', function () {
       "If you own a smaller collection (3–4 pairs) and wash and wear them multiple times during a single period week, they will still reliably last you up to 3 years.": "Si vous possédez une collection plus petite (3 à 4 paires) et que vous les lavez et les portez plusieurs fois au cours d'une même semaine, elles dureront toujours jusqu'à 3 ans.",
       "If you purchase Hailaflo garments via": "Si vous achetez des vêtements Hailaflo via",
       "If you purchase Hailaflo products through third-party platforms (such as TikTok Shop), your transaction is additionally subject to that platform's terms of service and processing rules.": "Si vous achetez des produits Hailaflo via des plateformes tierces (telles que TikTok Shop), votre transaction est en outre soumise aux conditions de service et aux règles de traitement de cette plateforme.",
-      "If you start to feel moisture on the top layer, it is simply a sign that the core is completely full and it is time to change into a fresh pair.": "Si vous commencez à sentir de l'humidité sur la couche supérieure, c'est simplement le signe que le noyau est complètement plein et qu'il est temps d'enfiler une nouvelle paire.",
       "If your item arrives damaged, defective, or incorrect, please": "Si votre article arrive endommagé, défectueux ou incorrect, veuillez",
       "If your underwear doesn't fit snugly against your body, the moisture-wicking layer cannot pull the fluid away efficiently.": "Si vos sous-vêtements ne sont pas bien ajustés contre votre corps, la couche qui évacue l'humidité ne peut pas évacuer efficacement le liquide.",
       "Instagram": "Instagram",
       "Instant Absorption:": "Absorption instantanée :",
-      "Instead of relying on synthetic chemical treatments for waterproofing or stain resistance, we engineered our leak-proof barriers and absorbent cores using the physical weave and capillary action of the fabrics themselves. When you wear Hailaflo, you can be entirely confident that you are keeping toxic chemicals away from your body's most sensitive skin": "Au lieu de compter sur des traitements chimiques synthétiques pour l'imperméabilisation ou la résistance aux taches, nous avons conçu nos barrières étanches et nos âmes absorbantes en utilisant le tissage physique et l'action capillaire des tissus eux-mêmes. Lorsque vous portez Hailaflo, vous pouvez être entièrement sûr que vous éloignez les produits chimiques toxiques de la peau la plus sensible de votre corps.",
       "International Distribution & Warehouse Partners:": "Partenaires de distribution et d'entrepôt internationaux :",
       "Ironing the gusset": "Repassage du gousset",
       "Join our newsletter": "Rejoignez notre newsletter",
@@ -2011,8 +1812,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "Leg openings should feel snug but should not leave painful marks.": "Les ouvertures pour les jambes doivent être bien ajustées mais ne doivent pas laisser de marques douloureuses.",
       "Legal": "Légal",
       "Length:": "Longueur:",
-      "Light Flow": "Flux de lumière",
-      "Light days, spotting, or backup": "Jours-lumière, repérage ou sauvegarde",
       "Lightweight mobility for training, errands, and recovery.": "Mobilité légère pour l'entraînement, les courses et la récupération.",
       "Limitation of Liability": "Limitation de responsabilité",
       "Logistics and Delivery Partners:": "Partenaires logistiques et livraison :",
@@ -2040,25 +1839,22 @@ document.addEventListener('DOMContentLoaded', function () {
       "Moisture-Wicking Top Layer:": "Couche supérieure évacuant l'humidité :",
       "More answers": "Plus de réponses",
       "More from HailaFlo": "Plus de HailaFlo",
-      "Multi-layer absorbent core keeps you dry and confident, day or night.": "Le noyau absorbant multicouche vous garde au sec et en confiance, de jour comme de nuit.",
       "Name": "Nom",
       "Necessary for the website to function properly. They allow you to add items to your shopping cart, securely log into your account, and complete your checkout.": "Nécessaire au bon fonctionnement du site Internet. Ils vous permettent d'ajouter des articles à votre panier, de vous connecter en toute sécurité à votre compte et de finaliser votre commande.",
       "Need product or sizing guidance? Send us a message. For payment, delivery, returns, or an existing order, contact the Amazon or TikTok Shop support team shown in your order.": "Besoin de conseils sur un produit ou une taille ? Envoyez-nous un message. Pour le paiement, la livraison, les retours ou une commande existante, contactez l'équipe d'assistance Amazon ou TikTok Shop indiquée dans votre commande.",
       "Nigeria Data Protection Act (NDPA) 2023": "Loi nigériane sur la protection des données (NDPA) 2023",
       "No pad wrappers to carry or dispose of at school.": "Aucun emballage de bloc-notes à transporter ou à jeter à l'école.",
-      "No questions match your search. Try another keyword, such as size, absorbency, or washing.": "Aucune question ne correspond à votre recherche. Essayez un autre mot clé, tel que taille, pouvoir absorbant ou lavage.",
+      "No questions match your search. Try another keyword, such as size, fit, or washing.": "Aucune question trouvée. Essayez un autre mot-clé, comme taille, coupe ou lavage.",
       "No, Hailaflo period underwear does not feel wet while you are wearing it.": "Non, les sous-vêtements menstruels Hailaflo ne sont pas mouillés lorsque vous les portez.",
       "No, Hailaflo period underwear is free from detectable PFAS (per- and polyfluoroalkyl substances).": "Non, les sous-vêtements menstruels Hailaflo sont exempts de PFAS (substances per- et polyfluoroalkyles) détectables.",
       "No, Hailaflo period underwear will not smell while you are wearing it.": "Non, les sous-vêtements menstruels Hailaflo ne dégageront aucune odeur lorsque vous les porterez.",
       "No, wearing period underwear cannot change your menstrual cycle or make your flow lighter.": "Non, le port de sous-vêtements menstruels ne peut pas modifier votre cycle menstruel ni alléger votre flux.",
-      "Normal, everyday flow": "Flux normal et quotidien",
       "Note: We do not directly store your credit card or bank account details; all payments are securely processed by authorized third-party payment gateways (e.g., Paystack, Flutterwave, or Shopify Payments).": "Remarque : Nous ne stockons pas directement les détails de votre carte de crédit ou de votre compte bancaire ; tous les paiements sont traités en toute sécurité par des passerelles de paiement tierces autorisées (par exemple, Paystack, Flutterwave ou Shopify Payments).",
       "OEKO-TEX® Standard 100": "OEKO-TEX® Norme 100",
       "OEKO-TEX® Standard 100 certification": "Certification OEKO-TEX® Standard 100",
       "OEKO-TEX® certified": "Certifié OEKO-TEX®",
       "Odor & moisture control": "Contrôle des odeurs et de l'humidité",
       "On heavier days, or if the pair feels damp or full, change in a private place and store the used pair in the wet bag.": "Les jours plus lourds, ou si la paire est humide ou pleine, changez-vous dans un endroit privé et rangez la paire usagée dans le sac humide.",
-      "Once the fluid passes through this top layer, it is locked tightly inside the absorbent core beneath it. Because the surface dries almost immediately, you won’t experience that cold, damp, or sticky sensation often associated with traditional disposable sanitary pads.": "Une fois que le fluide traverse cette couche supérieure, il est fermement enfermé dans le noyau absorbant situé en dessous. Parce que la surface sèche presque immédiatement, vous ne ressentirez pas cette sensation de froid, d’humidité ou collante souvent associée aux serviettes hygiéniques jetables traditionnelles.",
       "Opened or Tried-On Items:": "Articles ouverts ou essayés :",
       "Organic cotton blend": "Mélange de coton biologique",
       "Our": "Notre",
@@ -2069,7 +1865,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "Overview": "Aperçu",
       "Pack a small pouch so your teen has what they need if they want to change during the school day:": "Emportez une petite pochette pour que votre ado ait ce dont il a besoin s'il veut se changer pendant la journée d'école :",
       "Parent ;& Teen Guide": "Guide parents et adolescents",
-      "Pay attention to how they feel. Wear time depends on flow and absorbency, so check and change as needed.": "Faites attention à ce qu'ils ressentent. Le temps de port dépend du débit et de la capacité d'absorption, alors vérifiez et changez si nécessaire.",
       "Performance & Analytics Cookies:": "Cookies de performances et d'analyse :",
       "Performance support engineered for active cycle days.": "Support de performance conçu pour les jours de cycle actif.",
       "Period": "Période",
@@ -2091,12 +1886,11 @@ document.addEventListener('DOMContentLoaded', function () {
       "HAILA scrunchie": "Chouchou HAILA",
       "Small recycle bag": "Petit sac de recyclage",
       "HAILA first period guidebook": "Guide HAILA des premières règles",
-      "Period Activewear bridges lifestyle and performance with reliable absorbency and stretch-first comfort.": "Period Activewear allie style de vie et performance avec une absorption fiable et un confort extensible.",
+      "Period Activewear offers a stretchy fit for workouts and everyday movement.": "Les vêtements de sport menstruels offrent une coupe extensible pour l’entraînement et le quotidien.",
       "Phone number": "Numéro de téléphone",
-      "Pick based on your heaviest flow day. Light is ideal for spotting, Regular for everyday use, and Heavy or Super Heavy for overnight or high-flow days.": "Choisissez en fonction de votre jour de flux le plus abondant. Light est idéal pour le repérage, Regular pour un usage quotidien et Heavy ou Super Heavy pour la nuit ou les jours à fort débit.",
       "Platform Sales:": "Ventes de plateforme :",
       "Pop them in the washing machine on a cold, gentle cycle (30°C to 40°C). You can wash them with your normal laundry.": "Passez-les en machine à laver sur cycle doux et froid (30°C à 40°C). Vous pouvez les laver avec votre linge habituel.",
-      "Postpartum Recovery Set provides soft structure, extended coverage, and absorbent peace of mind during early recovery.": "L'ensemble de récupération post-partum offre une structure douce, une couverture étendue et une tranquillité d'esprit absorbante pendant la récupération précoce.",
+      "The Postpartum Recovery Set offers a soft fit and extended coverage during early recovery.": "L’ensemble post-partum offre une coupe douce et couvrante au début de la récupération.",
       "Premium Outer Fabric Layer:": "Couche de tissu extérieur de qualité supérieure :",
       "Prevents blood and fluid from seeping through, protecting your clothes and bedsheets from stains.": "Empêche le sang et les liquides de s'infiltrer, protégeant ainsi vos vêtements et draps des taches.",
       "Pricing & Availability:": "Prix ​​et disponibilité :",
@@ -2113,15 +1907,12 @@ document.addEventListener('DOMContentLoaded', function () {
       "Purchases & Payment": "Achats et paiement",
       "Purchases are completed through Amazon or TikTok Shop.": "Les achats sont effectués via Amazon ou TikTok Shop.",
       "Put them on in the morning": "Mettez-les le matin",
-      "Quick answers about absorbency, fit, care, and shipping so you can shop HailaFlo with confidence.": "Des réponses rapides sur l'absorption, l'ajustement, l'entretien et l'expédition afin que vous puissiez acheter HailaFlo en toute confiance.",
+      "Quick answers about fit, care, and shipping.": "Réponses rapides sur la coupe, l’entretien et la livraison.",
       "Quick-drying outer fabric keeps the short feeling light during movement.": "Le tissu extérieur à séchage rapide permet au short de rester léger pendant les mouvements.",
       "Quick-rinse fabrics support clean transitions from water to dry wear.": "Les tissus à rinçage rapide facilitent les transitions propres de l'eau au séchage.",
       "Rapidly pulls fluid away from your skin, ensuring you feel completely dry, fresh, and comfortable.": "Évacue rapidement le liquide de votre peau, vous assurant ainsi une sensation complètement sèche, fraîche et confortable.",
       "Read guide": "Lire le guide",
-      "Recommended Starter Set by Flow": "Kit de démarrage recommandé par Flow",
       "Rectify or update": "Rectifier ou mettre à jour",
-      "Regular Flow": "Flux régulier",
-      "Regular-Heavy Flow": "Débit régulier-fort",
       "Relaxed fit with reliable leak protection and wider coverage.": "Coupe décontractée avec protection fiable contre les fuites et couverture plus large.",
       "Remember choices you make, such as your preferred language or region, to provide a more personalized shopping experience.": "Mémorisez les choix que vous faites, tels que votre langue ou région préférée, pour offrir une expérience d'achat plus personnalisée.",
       "Remove HailaFlo Active filter": "Supprimer le filtre HailaFlo Active",
@@ -2131,19 +1922,17 @@ document.addEventListener('DOMContentLoaded', function () {
       "Remove Period Underwear filter": "Supprimer le filtre Sous-vêtements menstruels",
       "Remove Postpartum filter": "Supprimer le filtre post-partum",
       "Remove Regular filter": "Supprimer le filtre régulier",
-      "Remove Super Heavy filter": "Supprimer le filtre Super lourd",
       "Reshape the garment and hang or lay it flat in a ventilated place. Make sure it is completely dry before storing.": "Remodelez le vêtement et suspendez-le ou posez-le à plat dans un endroit aéré. Assurez-vous qu'il est complètement sec avant de le ranger.",
       "Returns & Exchanges Policy": "Politique de retours et d'échanges",
       "Returns and size exchanges are handled by the marketplace where you placed your order. Review the Amazon or TikTok Shop policy shown on the product listing before purchasing.": "Les retours et les échanges de tailles sont gérés par la place de marché où vous avez passé votre commande. Consultez la politique d'Amazon ou de TikTok Shop indiquée sur la liste des produits avant d'acheter.",
       "Reusable & sustainable": "Réutilisable et durable",
       "Reusable Period Care": "Soins périodiques réutilisables",
       "Rinse cold": "Rincer à froid",
-      "Rinse in cold water first, machine wash on a gentle cycle, and air dry. Avoid fabric softeners and high heat to protect absorbency performance.": "Rincez d'abord à l'eau froide, lavez en machine sur cycle délicat et séchez à l'air libre. Évitez les assouplissants textiles et la chaleur élevée pour protéger les performances d’absorption.",
       "Rinse under cold tap water until it runs clear, then follow the garment's care instructions.": "Rincez sous l'eau froide du robinet jusqu'à ce qu'elle soit claire, puis suivez les instructions d'entretien du vêtement.",
       "Sage": "Sage",
       "Search": "Recherche",
       "Search FAQ questions": "Rechercher des questions dans la FAQ",
-      "Search questions, e.g. absorbency, size, washing...": "Questions de recherche, par ex. capacité d'absorption, taille, lavage...",
+      "Search questions, e.g. size, fit, washing...": "Rechercher, p. ex. taille, coupe, lavage…",
       "Secure fit:": "Ajustement sécurisé :",
       "Send": "Envoyer",
       "Send you order updates, tracking information, and customer support communications.": "Vous envoyer des mises à jour de commande, des informations de suivi et des communications d'assistance client.",
@@ -2169,7 +1958,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "Soft, stretchy comfort for everyday wear with reliable leak protection.": "Confort doux et extensible pour un usage quotidien avec une protection fiable contre les fuites.",
       "Soft-touch waistband and seams are designed to feel gentle on sensitive skin.": "La ceinture et les coutures douces au toucher sont conçues pour être douces sur les peaux sensibles.",
       "Sort products": "Trier les produits",
-      "Spotting, discharge, lighter cycle days, or backup protection.": "Dépistage, décharge, jours de cycle plus légers ou protection de secours.",
       "Standard": "Standard",
       "Step 1: Rinse.": "Étape 1 : Rincer.",
       "Step 2: Wash.": "Étape 2 : Laver.",
@@ -2178,15 +1966,14 @@ document.addEventListener('DOMContentLoaded', function () {
       "Still deciding what works for you?": "Vous êtes toujours en train de décider ce qui fonctionne pour vous ?",
       "Store with care": "Conserver avec soin",
       "Streamlined silhouette offers active support with minimal bulk.": "La silhouette profilée offre un soutien actif avec un encombrement minimal.",
-      "Stretchy Briefs combine breathable fabric and absorbent layers for a smooth, secure fit from morning to night.": "Les slips extensibles combinent un tissu respirant et des couches absorbantes pour un ajustement doux et sécurisé du matin au soir.",
+      "Stretchy Briefs combine breathable fabric with a smooth, secure fit.": "Les slips extensibles associent un tissu respirant à une coupe lisse et ajustée.",
       "Support": "Soutien",
       "Supporting your child through their first period is a big milestone. With preparation and a plan, you can help them feel more confident and ready for the day.": "Soutenir votre enfant pendant ses premières règles est une étape importante. Avec une préparation et un plan, vous pouvez les aider à se sentir plus confiants et prêts pour la journée.",
       "Supportive inner layer helps keep protection centered while you train.": "La couche intérieure de soutien aide à maintenir la protection centrée pendant que vous vous entraînez.",
       "Swap if needed": "Échanger si besoin",
-      "Sweat-managing and absorbent layers work together for dry, focused training.": "Les couches absorbantes et anti-transpiration fonctionnent ensemble pour un entraînement sec et ciblé.",
-      "Swimwear combines secure fit construction with absorbent protection designed for confidence in and around water.": "Les maillots de bain combinent une construction à ajustement sécurisé avec une protection absorbante conçue pour la confiance dans et autour de l'eau.",
+      "The fabric helps wick sweat during workouts.": "Le tissu aide à évacuer la transpiration pendant l’entraînement.",
+      "Swimwear is designed for a secure fit in and around water.": "Les maillots de bain sont conçus pour bien tenir dans l’eau et au bord de l’eau.",
       "Switch to Hailaflo for reliable,": "Passez à Hailaflo pour un service fiable,",
-      "Tampon Equivalent": "Équivalent tampon",
       "Targeting & Advertising Cookies:": "Cookies de ciblage et de publicité :",
       "Technical and Usage Data:": "Données techniques et d'utilisation :",
       "Terms for using the Hailaflo website and information about cookies.": "Conditions d'utilisation du site Hailaflo et informations sur les cookies.",
@@ -2207,10 +1994,8 @@ document.addEventListener('DOMContentLoaded', function () {
       "The waistband should sit securely without digging in.": "La ceinture doit être bien en place sans s'enfoncer.",
       "These Terms of Service are governed by and construed in accordance with the laws of": "Ces conditions d'utilisation sont régies et interprétées conformément aux lois de",
       "These Terms of Service govern your use of our website and the purchase of any Hailaflo products. By accessing our site or placing an order, you agree to be bound by these terms.": "Ces conditions d'utilisation régissent votre utilisation de notre site Web et l'achat de tout produit Hailaflo. En accédant à notre site ou en passant une commande, vous acceptez d'être lié par ces conditions.",
-      "They have reached full capacity:": "Ils ont atteint leur pleine capacité :",
       "They will feel snugly secure around your waist and leg openings. This snug fit is exactly what ensures": "Ils seront bien ajustés autour de votre taille et de vos jambes. Cet ajustement parfait est exactement ce qui garantit",
       "Third-Party Cookies": "Cookies tiers",
-      "This period underwear brief is designed for comfort, leak protection, and all-day confidence. Made with a breathable absorbent core to ensure comfort and durability.": "Ce slip de règles est conçu pour le confort, la protection contre les fuites et la confiance tout au long de la journée. Fabriqué avec un noyau absorbant respirant pour garantir confort et durabilité.",
       "This period underwear brief is made by": "Cette culotte menstruelle est confectionnée par",
       "This policy is written in strict compliance with the": "Cette politique est rédigée dans le strict respect des",
       "TikTok": "Tik Tok",
@@ -2219,14 +2004,11 @@ document.addEventListener('DOMContentLoaded', function () {
       "To ensure your underwear never develops a post-wash, musty scent,": "Pour garantir que vos sous-vêtements ne développent jamais de parfum de moisi après le lavage,",
       "To get the ultimate": "Pour obtenir l'ultime",
       "To guarantee": "Pour garantir",
-      "To prevent leaks, it is essential to choose the right fit and the correct absorbency level for your menstrual cycle. We offer a range of styles designed for everything from light spotting to a": "Pour éviter les fuites, choisissez une coupe et un niveau d’absorption adaptés à votre cycle. Nos modèles conviennent aux flux légers, comme aux",
       "To respect your privacy, all Hailaflo orders are delivered in plain, unbranded packaging.": "Pour respecter votre vie privée, toutes les commandes Hailaflo sont livrées dans un emballage neutre et sans marque.",
       "Toxin-Free Comfort:": "Confort sans toxines :",
       "Transaction and Financial Data:": "Données transactionnelles et financières :",
-      "Traps and locks in liquid using advanced capillary action to handle everything from light spotting to a": "Retient le liquide grâce à l’action capillaire, des petites pertes jusqu’aux",
       "Trusted local and international courier services to ensure your orders arrive safely at your doorstep.": "Des services de messagerie locaux et internationaux de confiance pour garantir que vos commandes arrivent en toute sécurité à votre porte.",
       "Tumble drying": "Séchage en machine",
-      "Ultra-heavy days and maximum security": "Journées ultra lourdes et sécurité maximale",
       "Unlike conventional disposable pads that feature plastic backings that trap heat, sweat, and moisture, Hailaflo is crafted from": "Contrairement aux serviettes jetables classiques dotées d'un support en plastique qui emprisonne la chaleur, la sueur et l'humidité, Hailaflo est fabriquée à partir de",
       "Unopened & Sealed Items:": "Articles non ouverts et scellés :",
       "Used to deliver relevant advertisements to you on other platforms (like Instagram, Facebook, or TikTok) based on your browsing habits on our store.": "Utilisé pour vous proposer des publicités pertinentes sur d'autres plateformes (comme Instagram, Facebook ou TikTok) en fonction de vos habitudes de navigation sur notre boutique.",
@@ -2265,7 +2047,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "White": "Blanc",
       "Why might they ever feel wet?": "Pourquoi pourraient-ils se sentir mouillés ?",
       "Why period underwear can help with first periods": "Pourquoi les sous-vêtements menstruels peuvent aider lors des premières règles",
-      "Wicking layers stay fresh so you feel clean all cycle.": "Les couches absorbantes restent fraîches pour que vous vous sentiez propre tout au long du cycle.",
       "With proper care,": "Avec des soins appropriés,",
       "With your explicit consent, send you promotional emails, product launch newsletters, or targeted advertisements on social media platforms like Instagram and TikTok.": "Avec votre consentement explicite, envoyez-vous des e-mails promotionnels, des newsletters de lancement de produits ou des publicités ciblées sur les plateformes de réseaux sociaux comme Instagram et TikTok.",
       "Withdraw Consent": "Retirer le consentement",
@@ -2281,13 +2062,10 @@ document.addEventListener('DOMContentLoaded', function () {
       "You wash and dry your pairs quickly during the week so you can reuse them before your cycle ends.": "Vous lavez et séchez vos paires rapidement dans la semaine afin de pouvoir les réutiliser avant la fin de votre cycle.",
       "You wear": "Tu portes",
       "Your IP address, browser type, device information, and details about how you browse and interact with our online storefront.": "Votre adresse IP, votre type de navigateur, les informations sur votre appareil et les détails sur la façon dont vous naviguez et interagissez avec notre vitrine en ligne.",
-      "Your flow can change throughout your cycle. Match each pair to when and how you plan to wear it, and keep a higher-absorbency option available for heavier hours or overnight use.": "Votre flux peut changer tout au long de votre cycle. Adaptez chaque paire au moment et à la manière dont vous prévoyez de la porter, et gardez une option à plus forte absorption disponible pour les heures plus longues ou une utilisation nocturne.",
       "Your full name, delivery address, billing address, email address, and phone number.": "Votre nom complet, votre adresse de livraison, votre adresse de facturation, votre adresse e-mail et votre numéro de téléphone.",
       "Your period is regulated entirely by your internal hormones, your genetics, and your reproductive health. No external menstrual product—whether it is a disposable pad, a tampon, a menstrual cup, or": "Vos règles sont entièrement régulées par vos hormones internes, votre génétique et votre santé reproductive. Aucun produit menstruel externe, qu'il s'agisse d'une serviette jetable, d'un tampon, d'une coupe menstruelle ou d'un",
       "[Insert Your Country/State, e.g., the United Kingdom]": "[Insérez votre pays/État, par exemple le Royaume-Uni]",
       "a copy of the personal data we hold about you.": "une copie des données personnelles que nous détenons à votre sujet.",
-      "absorb your flow directly, giving you complete peace of mind and sustainable comfort all day long.": "absorbent directement le flux menstruel et vous offrent sérénité et confort durable tout au long de la journée.",
-      "across a typical 5-day cycle, we recommend a balanced mix of absorbencies:": "sur un cycle typique de 5 jours, nous recommandons un mélange équilibré de niveaux d'absorption :",
       "actively prevents odour from developing:": "empêche activement le développement des odeurs :",
       "advanced 4-layer technology": "technologie avancée à 4 couches",
       "alongside a menstrual cup or tampon.": "à côté d’une coupe menstruelle ou d’un tampon.",
@@ -2302,7 +2080,6 @@ document.addEventListener('DOMContentLoaded', function () {
       "eco-friendly period": "période écolo",
       "feel": "sentir",
       "filter arrow": "flèche de filtre",
-      "heavy flow": "flux abondants",
       "immediately. We will arrange a replacement or refund right away.": "immédiatement. Nous organiserons immédiatement un remplacement ou un remboursement.",
       "inaccurate or incomplete personal data.": "données personnelles inexactes ou incomplètes.",
       "is exciting, but it is completely normal to feel a little nervous or skeptical before your first day. To give you total peace of mind, here is exactly what your first day with Hailaflo will look and feel like.": "est excitant, mais il est tout à fait normal de se sentir un peu nerveux ou sceptique avant votre premier jour. Pour vous offrir une totale tranquillité d'esprit, voici exactement à quoi ressemblera votre première journée avec Hailaflo.",
@@ -2328,18 +2105,10 @@ document.addEventListener('DOMContentLoaded', function () {
       "to you as quickly as possible!": "à vous au plus vite !",
       "toxin-free menstrual products": "produits menstruels sans toxines",
       "underwear removes that chemical irritation completely.": "les sous-vêtements éliminent complètement cette irritation chimique.",
-      "use fabric softener, bleach, or stain removers. These can coat the fibers and destroy the built-in absorbent core.": "utilisez un assouplissant, de l'eau de Javel ou des détachants. Ceux-ci peuvent recouvrir les fibres et détruire le noyau absorbant intégré.",
       "uses an instant-dry moisture-wicking top layer. Because it pulls fluid away from your skin immediately, you don't feel the blood pooling, creating the sensation of a lighter, cleaner cycle.": "utilise une couche supérieure qui évacue l'humidité à séchage instantané. Parce qu'il élimine immédiatement le liquide de votre peau, vous ne sentez pas le sang s'accumuler, créant la sensation d'un cycle plus léger et plus propre.",
       "with total confidence, knowing they are completely safe for your body.": "en toute confiance, sachant qu'ils sont totalement sans danger pour votre corps.",
       "without doing laundry every single day.": "sans faire la lessive tous les jours.",
-      "~12 regular pads": "~12 tampons réguliers",
-      "~2 regular Pads": "~2 tampons réguliers",
-      "~4 regular Pads": "~4 tampons réguliers",
-      "~8 regular pads": "~8 tampons réguliers",
       "© 2026 HailaFlo. All rights reserved.": "© 2026 HailaFlo. Tous droits réservés.",
-      "– For complete, worry-free overnight protection and ultra-heavy days.": "– Pour une protection complète et sans souci pendant la nuit et les journées ultra lourdes.",
-      "– For your light to moderate days at the start and end of your cycle.": "– Pour vos journées légères à modérées en début et fin de cycle.",
-      "– For your peak daytime flow and reliable work/school wear.": "– Pour votre flux de pointe pendant la journée et des vêtements de travail/école fiables.",
       "—from the moisture-wicking top layer down to the threads and elastics—is certified free from dangerous levels of toxins, PFAS, heavy metals, and formaldehyde. You can wear our": "— de la couche supérieure qui évacue l'humidité jusqu'aux fils et élastiques — est certifié exempt de niveaux dangereux de toxines, de PFAS, de métaux lourds et de formaldéhyde. Vous pouvez porter notre",
       "—has the ability to influence your actual internal uterine lining shedding.": "– a la capacité d’influencer la perte réelle de la muqueuse utérine interne.",
       "—is made from a high-performance fabric that pulls liquid away from your skin instantly.": "-est fabriqué à partir d'un tissu haute performance qui élimine instantanément le liquide de votre peau.",
@@ -2350,16 +2119,11 @@ document.addEventListener('DOMContentLoaded', function () {
       "🍬 A comforting snack, if school rules allow.": "🍬 Une collation réconfortante, si le règlement scolaire le permet.",
       "🎒 School Bag Essentials": "🎒 Essentiels du sac d'école",
       "👩‍🏫 Simple Instructions for Your Teen": "👩‍🏫 Instructions simples pour votre adolescent",
-      "🗓️ Starting Their First Collection": "🗓️ Début de leur première collection",
       "🛍️ A small waterproof wet bag for a used pair until they get home.": "🛍️ Un petit sac étanche pour une paire usagée jusqu'à son retour à la maison.",
       "🧴 Travel wipes for extra freshness; dispose of wipes in a bin, not the toilet.": "🧴 Lingettes de voyage pour plus de fraîcheur ; jetez les lingettes dans une poubelle, pas dans les toilettes.",
-      "🩲 1 Heavy Plus pair for overnight use or heavier flow.": "🩲 1 paire Heavy Plus pour une utilisation de nuit ou un flux plus abondant.",
-      "🩲 2 Regular Flow pairs for lighter days or the days leading up to a period.": "🩲 2 paires Regular Flow pour les journées plus légères ou les jours précédant les règles.",
-      "🩲 2 Regular-Heavy Flow pairs for longer school days.": "🩲 2 paires Regular-Heavy Flow pour des journées scolaires plus longues.",
       "🩸": "🩸",
       "🩸🩸": "🩸🩸",
       "🩸🩸🩸": "🩸🩸🩸",
-      "🩺 A fresh pair of Hailaflo underwear in an absorbency that suits their flow.": "🩺 Une nouvelle paire de sous-vêtements Hailaflo dans un pouvoir absorbant adapté à leur flux.",
     },
   };
 

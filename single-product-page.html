@@ -6,7 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="assets/images/Haila_logo.png" />
-    <title>Single product page</title>
+    <title>HailaFlo Reusable Period Underwear</title>
+    <meta name="description" content="Shop HailaFlo reusable period underwear, All-in-One Absorbency briefs, overnight boxer shorts, and first-period kits.">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -125,83 +126,58 @@
                             <div id="main-image-container">
                                 <img id="main-image"
                                     class="w-full max-w-full rounded-lg object-cover object-center"
-                                    src="assets/images/products/1.jpg"
-                                    alt="Main Product Image" />
+                                    src="assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/1.PNG"
+                                    alt="HailaFlo period briefs" />
                             </div>
                             <!-- Small Images -->
-                            <div id="product-thumbnails" class="grid grid-cols-5 gap-4">
-                                <div>
-                                    <img onclick="changeImage(this)"
-                                    data-full="assets/images/single-product/1.jpg"
-                                    src="assets/images/single-product/1.jpg"
-                                    class="object-cover object-center max-h-30 max-w-full rounded-lg cursor-pointer"
-                                    alt="Gallery Image 1" />
-                                </div>
-                                <div>
-                                    <img onclick="changeImage(this)"
-                                    data-full="assets/images/single-product/2.jpg"
-                                    src="assets/images/single-product/2.jpg"
-                                    class="object-cover object-center max-h-30 max-w-full rounded-lg cursor-pointer"
-                                    alt="Gallery Image 2" />
-                                </div>
-                                <div>
-                                    <img onclick="changeImage(this)"
-                                    data-full="assets/images/single-product/3.jpg"
-                                    src="assets/images/single-product/3.jpg"
-                                    class="object-cover object-center max-h-30 max-w-full rounded-lg cursor-pointer"
-                                    alt="Gallery Image 3" />
-                                </div>
-                                <div>
-                                    <img onclick="changeImage(this)"
-                                    data-full="assets/images/single-product/4.jpg"
-                                    src="assets/images/single-product/4.jpg"
-                                    class="object-cover object-center max-h-30 max-w-full rounded-lg cursor-pointer"
-                                    alt="Gallery Image 4" />
-                                </div>
-                                <div>
-                                    <img onclick="changeImage(this)"
-                                    data-full="assets/images/single-product/5.jpg"
-                                    src="assets/images/single-product/5.jpg"
-                                    class="object-cover object-center max-h-30 max-w-full rounded-lg cursor-pointer"
-                                    alt="Gallery Image 5" />
-                                </div>
-                            </div>
+                            <div id="product-thumbnails"></div>
                         </div>
                     </div>
                     <!-- Product Details Section -->
                     <div class="w-full lg:w-1/2 flex flex-col justify-between">
-                        <div class="pb-8 border-b border-gray-line">
-                            <h1 id="sp-title" class="text-3xl font-bold mb-4">HailaFlo Everyday Brief</h1>
-                            <p class="marketplace-context">
-                                <i class="fa-solid fa-store" aria-hidden="true"></i>
-                                <span>Choose a marketplace below to view current pricing, availability, and delivery options.</span>
-                            </p>
-
-                            <div class="product-options-summary">
-                                <div class="product-option-summary">
-                                    <span class="product-option-label">Absorbency</span>
-                                    <div id="sp-absorbency" class="product-option-values"></div>
-                                </div>
-                                <div class="product-option-summary">
-                                    <span class="product-option-label">Available sizes</span>
-                                    <div id="sp-size" class="product-option-values"></div>
-                                </div>
-                                <div class="product-option-summary">
-                                    <span class="product-option-label">Available colors</span>
-                                    <div id="sp-color-options" class="product-option-values"></div>
+                        <div class="product-summary pb-8 border-b border-gray-line">
+                            <h1 id="sp-title" class="product-title">HailaFlo Period Underwear</h1>
+                            <p id="sp-short-description" class="product-summary-copy"></p>
+                            <p class="product-retail-price"><span>Retail price</span> <span id="sp-price"></span></p>
+                            <div id="sp-colours" hidden>
+                                <span id="sp-colour-label" class="product-option-label">Colour</span>
+                                <div class="catalog-card-colours" role="group" aria-labelledby="sp-colour-label">
+                                    <button type="button" class="product-color-chip catalog-card-colour--black"
+                                            data-colour="Black" aria-label="Black" aria-pressed="false"></button>
+                                    <button type="button" class="product-color-chip catalog-card-colour--grey"
+                                            data-colour="Grey" aria-label="Grey" aria-pressed="false"></button>
                                 </div>
                             </div>
+                            <div class="product-options-summary">
+                                <div class="product-option-summary">
+                                    <label class="product-option-label" for="sp-fabric">Fabric</label>
+                                    <select id="sp-fabric" class="product-option-select w-full">
+                                        <option value="">Choose a fabric</option>
+                                    </select>
+                                </div>
+                                <div class="product-option-summary">
+                                    <label class="product-option-label" for="sp-size">Size</label>
+                                    <select id="sp-size" class="product-option-select w-full">
+                                        <option value="">Choose a size</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <p id="sp-fabric-description" aria-live="polite"></p>
+                            <p class="marketplace-context">
+                                <i class="fa-solid fa-store" aria-hidden="true"></i>
+                                <span>Check fabric, size, stock, and delivery on the marketplace.</span>
+                            </p>
 
                             <button id="open-size-chart"
                                 class="mb-6 border border-primary text-primary hover:bg-primary hover:text-white font-semibold py-2 px-4 rounded-none">View size chart</button>
                             <div class="marketplace-purchase">
-                                <span class="marketplace-purchase__label">Available from</span>
+                                <span class="marketplace-purchase__label">Marketplace</span>
                                 <div class="marketplace-purchase__links">
-                                    <a id="sp-buy-amazon" href="#" target="_blank" rel="noopener noreferrer" class="marketplace-link">
-                                        <i class="fa-brands fa-amazon" aria-hidden="true"></i><span>Amazon</span><i class="fa-solid fa-arrow-up-right-from-square marketplace-link__external" aria-hidden="true"></i>
+                                    <a id="sp-amazon-search" href="#" hidden target="_blank" rel="noopener noreferrer" class="marketplace-link">
+                                        <i class="fa-brands fa-amazon" aria-hidden="true"></i><span>Search Amazon</span><i class="fa-solid fa-arrow-up-right-from-square marketplace-link__external" aria-hidden="true"></i>
                                     </a>
-                                    <a id="sp-buy-tiktok" href="#" target="_blank" rel="noopener noreferrer" class="marketplace-link">
-                                        <i class="fa-brands fa-tiktok" aria-hidden="true"></i><span>TikTok Shop</span><i class="fa-solid fa-arrow-up-right-from-square marketplace-link__external" aria-hidden="true"></i>
+                                    <a href="https://www.tiktok.com/@hailaflo.ng" target="_blank" rel="noopener noreferrer" class="marketplace-link">
+                                        <i class="fa-brands fa-tiktok" aria-hidden="true"></i><span>HailaFlo on TikTok</span><i class="fa-solid fa-arrow-up-right-from-square marketplace-link__external" aria-hidden="true"></i>
                                     </a>
                                 </div>
                             </div>
@@ -218,172 +194,79 @@
             <div class="product-details-shell">
                 <div class="mt-2">
                     <!-- Product Description -->
-                    <div class="product-details-intro">
-                        <span class="product-details-eyebrow">Product details</span><h2 class="product-description-heading">Designed around your day</h2>
-                        <p id="sp-short-description">This period underwear brief is designed for comfort, leak protection, and all-day confidence. Made with a breathable absorbent core to ensure comfort and durability.</p>
-                    </div>
+                    <h2 class="product-description-heading">Product details</h2>
                     <div class="product-tabs" role="tablist" aria-label="Product information">
                         <button id="description-tab" role="tab" aria-controls="description-content" aria-selected="true"
                             class="tab active">Description</button>
                         <button id="additional-info-tab" role="tab" aria-controls="additional-info-content"
-                            aria-selected="false" class="tab">Additional information</button>
+                            aria-selected="false" class="tab">Fabric &amp; care</button>
                         <button id="size-shape-tab" role="tab" aria-controls="size-shape-content" aria-selected="false"
-                            class="tab">Size & Shape</button>
+                            class="tab">Size guide</button>
                     </div>
                     <div class="product-tab-panels">
                         <div id="description-content" role="tabpanel" aria-labelledby="description-tab"
                             class="tab-content">
                             <div class="product-overview-grid">
-                                <div class="product-overview-copy">
-                                    <h3 class="text-lg font-semibold mb-4">Overview</h3>
-                                    <p id="sp-long-title" class="text-lg font-medium leading-snug mb-3">HailaFlo period underwear is built for soft, secure comfort from morning to night.</p>
-                                    <p id="sp-long-description">Choose the absorbency and fit that match your flow, then follow simple care steps to keep your HailaFlo underwear performing well.</p>
-                                </div>
-                                <div class="product-spec-group">
-                                    <h3 class="text-lg font-semibold mb-4">Material & Washing</h3>
-                                    <p class="mb-2 pb-2 border-b border-gray-line"><span class="font-medium">Material:</span> 100% cotton</p>
-                                    <p class="mb-2 pb-2 border-b border-gray-line"><span class="font-medium">Fabric:</span> Soft jersey</p>
-                                    <p class="mb-2"><span class="font-medium">Care instructions:</span> Machine wash at 30°C, do not tumble dry, iron on low heat, do not bleach</p>
-                                </div>
-                                <div class="product-spec-group">
-                                    <h3 class="text-lg font-semibold mb-4">Size & Shape</h3>
-                                    <p class="mb-2 pb-2 border-b border-gray-line"><span class="font-medium">Model height:</span> Our model is 180 cm tall and is wearing size M</p>
-                                    <p class="mb-2 pb-2 border-b border-gray-line"><span class="font-medium">Fit:</span> Regular</p>
-                                    <p class="mb-2 pb-2 border-b border-gray-line"><span class="font-medium">Length:</span> Standard</p>
-                                    <p class="mb-2"><span class="font-medium">Absorbency:</span> Moderate</p>
-                                </div>
+                                <details class="product-overview-copy" data-product-detail open>
+                                    <summary><h3>Overview</h3></summary>
+                                    <div class="product-detail-body">
+                                        <p id="sp-long-description"></p>
+                                        <div id="sp-garment-details" class="mt-3 space-y-2" hidden></div>
+                                    </div>
+                                </details>
+                                <details class="product-spec-group" data-product-detail open>
+                                    <summary><h3>What's included</h3></summary>
+                                    <div class="product-detail-body">
+                                        <ul id="sp-contents" class="list-disc pl-5 space-y-2"></ul>
+                                    </div>
+                                </details>
+                                <details id="sp-topper" class="product-spec-group" hidden data-product-detail open>
+                                    <summary><h3 id="sp-topper-title">QuickSwap Topper</h3></summary>
+                                    <div class="product-detail-body">
+                                        <p id="sp-topper-description"></p>
+                                    </div>
+                                </details>
                             </div>
                         </div>
                         <div id="additional-info-content" role="tabpanel" aria-labelledby="additional-info-tab"
                             class="tab-content hidden">
                             <div class="additional-info-grid">
-                                <div>
-                                    <h3 class="text-lg font-semibold mb-4">Colors</h3>
-                                    <p class="text-base">
-                                        Available colors:
-                                        <a href="#" class="text-black hover:underline">Blush</a>,
-                                        <a href="#" class="text-black hover:underline">Sage</a>,
-                                        <a href="#" class="text-black hover:underline">Burgundy</a>,
-                                        <a href="#" class="text-black hover:underline">Black</a>,
-                                        <a href="#" class="text-black hover:underline">White</a>.
-                                    </p>
-                                </div>
-                                <div>
-                                    <h3 class="text-lg font-semibold mb-4">Brand</h3>
-                                    <p class="text-base">
-                                        This period underwear brief is made by
-                                        <a href="#" class="text-black hover:underline">HailaFlo</a>.
-                                    </p>
-                                </div>
-                                <div>
-                                    <h3 class="text-lg font-semibold mb-4">Material & Care</h3>
-                                    <p class="text-base">
-                                        <span class="font-medium">Material:</span> Organic cotton blend
-                                        <br>
-                                        <span class="font-medium">Care instructions:</span> Machine wash at 40°C, do not tumble dry, iron at medium
-                                        temperature, do not bleach.
-                                    </p>
-                                </div>
+                                <details data-product-detail open>
+                                    <summary><h3>Fabric options</h3></summary>
+                                    <div class="product-detail-body">
+                                        <dl id="sp-fabric-details" class="product-fabric-details"></dl>
+                                    </div>
+                                </details>
+                                <details data-product-detail open>
+                                    <summary><h3>Care instructions</h3></summary>
+                                    <div class="product-detail-body">
+                                        <ol class="list-decimal pl-5 space-y-2">
+                                            <li>Rinse in cold water after wear until the water runs clear.</li>
+                                            <li>Machine wash on a delicate cycle at 30°C or below. Skip fabric softener and bleach.</li>
+                                            <li>Hang to air dry. Avoid tumble drying and ironing.</li>
+                                        </ol>
+                                    </div>
+                                </details>
+                                <details id="sp-category" hidden data-product-detail open>
+                                    <summary><h3>Marketplace category</h3></summary>
+                                    <div class="product-detail-body">
+                                        <p id="sp-category-path"></p>
+                                    </div>
+                                </details>
                             </div>
                         </div>
                         <div id="size-shape-content" role="tabpanel" aria-labelledby="size-shape-tab"
                             class="tab-content hidden">
+                            <p id="sp-size-note" class="mb-4">Choose your usual UK dress size for a snug fit.</p>
                             <div class="overflow-x-auto">
                                 <table class="min-w-full bg-white">
                                     <thead>
                                         <tr>
-                                            <th
-                                                class="px-6 py-3 border-b border-gray-line bg-gray-100 text-left text-xs leading-4 font-medium text-gray-700 uppercase tracking-wider">
-                                                Size
-                                            </th>
-                                            <th
-                                                class="px-6 py-3 border-b border-gray-line bg-gray-100 text-left text-xs leading-4 font-medium text-gray-700 uppercase tracking-wider">
-                                                Chest (inches)
-                                            </th>
-                                            <th
-                                                class="px-6 py-3 border-b border-gray-line bg-gray-100 text-left text-xs leading-4 font-medium text-gray-700 uppercase tracking-wider">
-                                                Waist (inches)
-                                            </th>
-                                            <th
-                                                class="px-6 py-3 border-b border-gray-line bg-gray-100 text-left text-xs leading-4 font-medium text-gray-700 uppercase tracking-wider">
-                                                Sleeve Length (inches)
-                                            </th>
+                                            <th scope="col" class="px-6 py-3 border-b border-gray-line bg-gray-100 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">Size</th>
+                                            <th scope="col" class="px-6 py-3 border-b border-gray-line bg-gray-100 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">UK dress size</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                Small
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                34-36
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                28-30
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                32-33
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                Medium
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                38-40
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                32-34
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                33-34
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                Large
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                42-44
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                36-38
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                34-35
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                X-Large
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                46-48
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                40-42
-                                            </td>
-                                            <td
-                                                class="px-6 py-4 whitespace-no-wrap border-b border-gray-line text-sm leading-5 text-gray-700">
-                                                35-36
-                                            </td>
-                                        </tr>
-                                    </tbody>
+                                    <tbody id="sp-size-rows"></tbody>
                                 </table>
                             </div>
 
@@ -397,7 +280,7 @@
         <!-- You may also like -->
     <section id="latest-products" class="py-10">
         <div class="container mx-auto px-4">
-                        <h2 class="text-2xl font-bold mb-8">You may also like</h2>
+                        <h2 class="product-description-heading mb-8">You may also like</h2>
                         <div id="related-products-grid" class="flex flex-nowrap overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-4 sm:flex-wrap sm:overflow-visible sm:snap-none"></div>
         </div>
     </section>
@@ -409,7 +292,7 @@
         <div class="flex flex-wrap -mx-4">
             <!-- Menu 1 -->
             <div class="w-full sm:w-1/6 px-4 mb-8">
-            <h3 class="text-lg font-semibold mb-4">Shop</h3>
+            <h3>Shop</h3>
             <ul>
                 <li><a href="shop.html" class="hover:text-primary">Shop</a></li>
                 <li><a href="shop.html?category=Period%20Underwear" class="hover:text-primary">Period Underwear</a></li>
@@ -420,7 +303,7 @@
             </div>
             <!-- Menu 2 -->
             <div class="w-full sm:w-1/6 px-4 mb-8">
-            <h3 class="text-lg font-semibold mb-4">Pages</h3>
+            <h3>Pages</h3>
             <ul>
                 <li><a href="index.html" class="hover:text-primary">Home</a></li>
                 <li><a href="shop.html" class="hover:text-primary">Shop</a></li>
@@ -431,7 +314,7 @@
             </div>
             <!-- Social Media -->
             <div class="w-full sm:w-1/6 px-4 mb-8">
-            <h3 class="text-lg font-semibold mb-4">Follow Us</h3>
+            <h3>Follow Us</h3>
                     <div class="flex items-center space-x-4">
                         <a href="#">
                             <img src="assets/images/social_icons/instagram.svg" alt="Instagram" class="social-icon w-6 h-6 transition-transform transform hover:scale-110">
@@ -446,7 +329,7 @@
             </div>
             <!-- Contact Information -->
             <div class="w-full sm:w-2/6 px-4 mb-8">
-            <h3 class="text-lg font-semibold mb-4">Contact Us</h3>
+            <h3>Contact Us</h3>
             <div>
             <p class="hidden sm:block"><img src="assets/images/Haila_logo_burgundy.png" alt="HailaFlo logo" class="footer-logo h-[60px] mb-4"></p>
             <a href="mailto:support@hailaflo.com" class="underline">Email: support@hailaflo.com</a>

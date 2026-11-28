@@ -122,12 +122,7 @@
         </div>
         <div class="container mx-auto">
             <!-- Top Filter -->
-            <div class="flex flex-row justify-between md:justify-end items-center py-4 px-4 md:px-0">
-                <!-- Filter Toggle Button for Mobile -->
-                <div class="block md:hidden">
-                    <button id="products-toggle-filters"
-                        class="bg-primary text-white py-2 px-4 rounded-none focus:outline-none">Show Filters</button>
-                </div>
+            <div class="flex flex-row justify-end items-center py-4 px-4 md:px-0">
                 <div class="flex space-x-4">
                     <div class="relative">
                         <label for="product-sort" class="sr-only">Sort products</label>
@@ -136,8 +131,8 @@
                             <option value="featured">Featured</option>
                             <option value="name-asc">Name: A to Z</option>
                             <option value="name-desc">Name: Z to A</option>
-                            <option value="absorbency-asc">Absorbency: Low to High</option>
-                            <option value="absorbency-desc">Absorbency: High to Low</option>
+                            <option value="price-asc">Price: Low to High</option>
+                            <option value="price-desc">Price: High to Low</option>
                         </select>
                         <div
                             class="pointer-events-none absolute inset-y-0 right-0 flex items-center justify-center px-2">
@@ -149,71 +144,10 @@
                     </div>
                 </div>
             </div>
-            <!-- Active Filter Tags -->
-            <div id="active-filters" class="flex flex-wrap gap-2 mb-4"></div>
-            <div class="flex flex-col md:flex-row">
-                <!-- Filters -->
-                <div id="filters" class="w-full md:w-1/4 p-4 hidden md:block">
-                    <!-- Absorbency Filter -->
-                    <div class="mb-6 pb-8 border-b border-gray-line">
-                        <h3 class="text-lg font-semibold mb-6">Absorbency</h3>
-                        <div class="flex flex-wrap gap-2">
-                            <button type="button" class="filter-pill absorbency-filter" data-value="Regular">Regular</button>
-                            <button type="button" class="filter-pill absorbency-filter" data-value="Heavy">Heavy</button>
-                            <button type="button" class="filter-pill absorbency-filter" data-value="Super Heavy">Super Heavy</button>
-                        </div>
-                    </div>
-                    </div>
-                    <!-- Products List -->
-                <div id="shop-products" class="w-full md:w-3/4 p-4">
-                    <!-- Products grid -->
-                    <div id="products-grid" class="product-grid-auto gap-2 sm:gap-4">
-                        <!-- Period Underwear: High Waist Period Briefs -->
-                        <a href="single-product-page.html?product=stretchy-briefs&amp;color=Black" class="bg-white p-4 rounded-none block overflow-hidden hover-lift hover-zoom" data-category="Period Underwear" data-absorbency="Regular">
-                            <img src="assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20black-/1.PNG" alt="High Waist Period Briefs" class="w-full h-40 sm:h-48 object-cover mb-4 rounded-none">
-                            <span class="product-tag product-tag--period">Period Underwear</span>
-                            <p class="text-lg font-semibold mb-2 block">High Waist Period Briefs</p>
-
-                            <div class="absorbency-droplets" aria-label="Absorbency: Regular"><i class="fa-solid fa-droplet filled"></i><i class="fa-solid fa-droplet filled"></i><i class="fa-solid fa-droplet"></i><i class="fa-solid fa-droplet"></i><span class="absorbency-label">Regular</span></div>
-                            <p class="my-2 text-gray-txt">Soft, stretchy comfort for everyday wear.</p>
-                            <p class="product-marketplace-cue"><i class="fa-solid fa-store" aria-hidden="true"></i> View marketplace options</p>
-                        </a>
-                        <a href="single-product-page.html?product=stretchy-briefs&amp;color=Grey" class="bg-white p-4 rounded-none block overflow-hidden hover-lift hover-zoom" data-category="Period Underwear" data-absorbency="Regular">
-                            <img src="assets/images/HailaFlo%20High%20Waist%20Period%20Briefs%20grey/1.PNG" alt="High Waist Period Briefs" class="w-full h-40 sm:h-48 object-cover mb-4 rounded-none">
-                            <span class="product-tag product-tag--period">Period Underwear</span>
-                            <p class="text-lg font-semibold mb-2 block">High Waist Period Briefs</p>
-                            <div class="absorbency-droplets" aria-label="Absorbency: Regular"><i class="fa-solid fa-droplet filled"></i><i class="fa-solid fa-droplet filled"></i><i class="fa-solid fa-droplet"></i><i class="fa-solid fa-droplet"></i><span class="absorbency-label">Regular</span></div>
-                            <p class="my-2 text-gray-txt">Soft, stretchy comfort for everyday wear.</p>
-                            <p class="product-marketplace-cue"><i class="fa-solid fa-store" aria-hidden="true"></i> View marketplace options</p>
-                        </a>
-                        <!-- Boxer Shorts -->
-                        <a href="single-product-page.html?product=boxer-shorts&amp;color=Black" class="bg-white p-4 rounded-none block overflow-hidden hover-lift hover-zoom" data-category="Period Underwear" data-absorbency="Heavy">
-                            <img src="assets/images/HailaFlo%20Boxer%20Shorts%20black/1.PNG" alt="Boxer Shorts" class="w-full h-40 sm:h-48 object-cover mb-4 rounded-none">
-                            <span class="product-tag product-tag--period">Period Underwear</span>
-                            <p class="text-lg font-semibold mb-2 block">Boxer Shorts</p>
-
-                            <div class="absorbency-droplets" aria-label="Absorbency: Heavy"><i class="fa-solid fa-droplet filled"></i><i class="fa-solid fa-droplet filled"></i><i class="fa-solid fa-droplet filled"></i><i class="fa-solid fa-droplet"></i><span class="absorbency-label">Heavy</span></div>
-                            <p class="my-2 text-gray-txt">Relaxed fit with reliable leak protection.</p>
-                            <p class="product-marketplace-cue"><i class="fa-solid fa-store" aria-hidden="true"></i> View marketplace options</p>
-                        </a>
-                        <a href="single-product-page.html?product=boxer-shorts&amp;color=Grey" class="bg-white p-4 rounded-none block overflow-hidden hover-lift hover-zoom" data-category="Period Underwear" data-absorbency="Heavy">
-                            <img src="assets/images/HailaFlo%20Boxer%20Shorts%20grey/1.PNG" alt="Boxer Shorts" class="w-full h-40 sm:h-48 object-cover mb-4 rounded-none">
-                            <span class="product-tag product-tag--period">Period Underwear</span>
-                            <p class="text-lg font-semibold mb-2 block">Boxer Shorts</p>
-                            <div class="absorbency-droplets" aria-label="Absorbency: Heavy"><i class="fa-solid fa-droplet filled"></i><i class="fa-solid fa-droplet filled"></i><i class="fa-solid fa-droplet filled"></i><i class="fa-solid fa-droplet"></i><span class="absorbency-label">Heavy</span></div>
-                            <p class="my-2 text-gray-txt">Relaxed fit with reliable leak protection.</p>
-                            <p class="product-marketplace-cue"><i class="fa-solid fa-store" aria-hidden="true"></i> View marketplace options</p>
-                        </a>
-                        <!-- HailaFlo Period Starter Pack -->
-                        <a href="single-product-page.html?product=period-starter-pack" class="bg-white p-4 rounded-none block overflow-hidden hover-lift hover-zoom" data-category="Period Underwear" data-absorbency="Any">
-                            <img src="assets/images/Haila%20_period_kit.png" alt="HailaFlo Period Starter Pack" class="w-full h-40 sm:h-48 object-cover mb-4 rounded-none">
-                            <span class="product-tag product-tag--period">Period Underwear</span>
-                            <p class="text-lg font-semibold mb-2 block">HailaFlo Period Starter Pack</p>
-                            <p class="my-2 text-gray-txt">A thoughtfully put-together kit with period underwear and useful care essentials.</p>
-                            <p class="product-marketplace-cue"><i class="fa-solid fa-store" aria-hidden="true"></i> View marketplace options</p>
-                        </a>
-                    </div>
-                </div>
+            <div id="shop-products" class="w-full p-4">
+                <!-- Products grid -->
+                <div id="products-grid" class="product-grid-auto gap-2 sm:gap-4"></div>
+                <noscript><p>Enable JavaScript to browse the product catalog.</p></noscript>
             </div>
         </div>
     </section>
